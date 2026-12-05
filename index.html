@@ -1,0 +1,2860 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificador NOA 2027: Salta, Jujuy y Tucumán | Viaje sin Auto</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts: Quicksand & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        display: ['Quicksand', 'sans-serif'],
+                    },
+                    colors: {
+                        terracota: {
+                            50: '#fdf2f8',
+                            100: '#fce7f3',
+                            200: '#fbcfe8',
+                            300: '#f9a8d4',
+                            500: '#ec4899',
+                            600: '#db2777',
+                            700: '#be185d',
+                        },
+                        arena: {
+                            50: '#fdf8ff',
+                            100: '#f5ebff',
+                            200: '#ebd8ff',
+                            300: '#d8b4fe',
+                            800: '#4a3558',
+                        },
+                        oliva: {
+                            500: '#a855f7',
+                            600: '#9333ea',
+                        },
+                        cielo: {
+                            500: '#c084fc',
+                            600: '#7e22ce',
+                        },
+                        lila: {
+                            50: '#faf5ff',
+                            100: '#f3e8ff',
+                            200: '#e9d5ff',
+                            500: '#a855f7',
+                            600: '#9333ea',
+                            700: '#7e22ce',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            height: 100vh;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #fdf8ff;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        @keyframes dashAnimation {
+            to {
+                stroke-dashoffset: -28;
+            }
+        }
+        .animated-route-line {
+            animation: dashAnimation 1.2s linear infinite;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5ebff;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d8b4fe;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #db2777;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .custom-div-icon {
+            background: transparent;
+            border: none;
+        }
+        .marker-pin {
+            width: 34px;
+            height: 34px;
+            border-radius: 50% 50% 50% 0;
+            position: absolute;
+            transform: rotate(-45deg);
+            left: 50%;
+            top: 50%;
+            margin: -17px 0 0 -17px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(147, 51, 234, 0.28);
+            border: 2.5px solid white;
+            transition: transform 0.2s ease;
+        }
+        .marker-pin:hover {
+            transform: rotate(-45deg) scale(1.15);
+            z-index: 1000 !important;
+        }
+        .marker-pin-inner {
+            transform: rotate(45deg);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .route-order-badge {
+            background: linear-gradient(135deg, #ec4899, #9333ea);
+            color: white;
+            border: 2px solid #ffffff;
+            border-radius: 9999px;
+            width: 26px;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 12px;
+            box-shadow: 0 3px 8px rgba(147, 51, 234, 0.35);
+        }
+
+        .excursion-order-badge {
+            background-color: #c026d3;
+            color: white;
+            border: 2px solid #ffffff;
+            border-radius: 9999px;
+            padding: 1px 7px;
+            font-weight: 700;
+            font-size: 10px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(192, 38, 211, 0.35);
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 18px;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 12px 28px -5px rgba(126, 34, 206, 0.2);
+            border: 1px solid #f3e8ff;
+        }
+        .leaflet-popup-content {
+            margin: 0;
+            width: 295px !important;
+        }
+
+        @keyframes pulseDot {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        .typing-dot {
+            animation: pulseDot 1.2s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen w-screen text-arena-800 antialiased overflow-hidden">
+
+    <!-- BOTÓN FLOTANTE MÓVIL / COLAPSAR PANEL -->
+    <button id="toggleSidebarBtn" onclick="toggleSidebar()" class="fixed top-3 left-3 z-[1001] bg-white/95 backdrop-blur shadow-lg border border-pink-200 text-pink-600 px-3 py-2 rounded-2xl flex items-center gap-1.5 font-bold text-xs hover:bg-pink-50 transition-all">
+        <i data-lucide="panel-left" class="w-4 h-4"></i>
+        <span id="toggleBtnText" class="hidden sm:inline">Ocultar Panel</span>
+    </button>
+
+    <!-- PANEL LATERAL IZQUIERDO -->
+    <aside id="sidebar" class="w-full md:w-[445px] h-[64vh] md:h-full flex flex-col min-h-0 bg-[#fdf8ff] border-b md:border-b-0 md:border-r border-purple-200 z-[1000] transition-all duration-300 shadow-2xl shrink-0 overflow-hidden">
+        
+        <!-- 1. Barra Superior Principal Lila y Rosa -->
+        <div class="bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 text-white p-3 pt-12 md:pt-3 pl-14 md:pl-36 shadow-md shrink-0">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <h1 class="font-display font-bold text-sm sm:text-base leading-tight truncate flex items-center gap-1.5">
+                        <span>🌸 Viaje NOA 2027: Salta y Jujuy</span>
+                    </h1>
+                    <p class="text-[11px] text-white/95 mt-0.5 leading-snug truncate">10 ene – 3 feb 2027 • En colectivo, mochila 40 L y sin auto ✨</p>
+                </div>
+                <button onclick="downloadStandaloneHTML()" title="Descargar esta aplicación web completa como index.html" class="shrink-0 bg-white/95 text-pink-600 hover:bg-pink-50 px-2.5 py-1.5 rounded-2xl text-[11px] font-bold flex items-center gap-1 transition shadow-sm">
+                    <span>⬇ index.html</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Buscador Híbrido -->
+        <div class="p-2.5 bg-purple-100/70 border-b border-purple-200/80 relative shrink-0 z-[1005]">
+            <div class="relative flex items-center">
+                <i data-lucide="search" class="w-4 h-4 text-pink-500 absolute left-3 pointer-events-none"></i>
+                <input 
+                    type="text" 
+                    id="placeSearchInput" 
+                    oninput="handleSearchInput(this.value)" 
+                    onfocus="handleSearchFocus()"
+                    placeholder="Buscar lugar en Salta, Jujuy o Tucumán (ej. Iruya, Cafayate...)" 
+                    autocomplete="off"
+                    class="w-full bg-white border border-purple-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-400/25 rounded-2xl pl-9 pr-16 py-1.5 text-xs text-arena-800 placeholder:text-purple-900/40 shadow-2xs transition outline-none"
+                >
+                <div class="absolute right-2.5 flex items-center gap-1.5">
+                    <span id="searchSpinner" class="hidden w-3.5 h-3.5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin"></span>
+                    <button id="clearSearchBtn" onclick="clearSearchInput()" class="hidden text-purple-800/50 hover:text-pink-600 p-0.5 rounded-full transition" title="Limpiar búsqueda">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dropdown de Resultados de Búsqueda -->
+            <div id="searchResultsDropdown" class="hidden absolute left-2.5 right-2.5 top-[calc(100%-4px)] bg-white rounded-2xl shadow-2xl border border-purple-200 max-h-72 overflow-y-auto divide-y divide-purple-100 z-[1010]">
+            </div>
+        </div>
+
+        <!-- 3. Controles de Mapa (Modo Dibujar y Mapas Base) -->
+        <div class="px-2.5 py-2 bg-white border-b border-purple-100 flex items-center justify-between gap-2 shrink-0">
+            <button id="drawModeBtn" onclick="toggleDrawMode()" class="flex-1 py-1.5 px-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs bg-gradient-to-r from-pink-500 to-purple-500 text-white hover:from-pink-600 hover:to-purple-600 ring-2 ring-pink-400/25">
+                <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                <span id="drawModeLabel">Modo Dibujar: ACTIVO</span>
+            </button>
+
+            <div class="flex items-center bg-purple-50 p-0.5 rounded-2xl border border-purple-200 text-xs font-semibold shrink-0">
+                <button onclick="setBaseLayer('osm')" id="layer-osm" class="px-2 py-1 rounded-xl bg-white text-pink-600 shadow-2xs transition font-bold">Mapa</button>
+                <button onclick="setBaseLayer('topo')" id="layer-topo" class="px-2 py-1 rounded-xl text-purple-900/70 hover:text-pink-600 transition" title="Relieve OpenTopoMap">Relieve</button>
+                <button onclick="setBaseLayer('sat')" id="layer-sat" class="px-2 py-1 rounded-xl text-purple-900/70 hover:text-pink-600 transition" title="Satélite Esri">Satélite</button>
+            </div>
+        </div>
+
+        <!-- 3B. Selector de Trazado de Ruta -->
+        <div class="px-2.5 py-1.5 bg-pink-50/60 border-b border-purple-100 flex items-center justify-between gap-2 shrink-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-purple-900/65 flex items-center gap-1 shrink-0">
+                <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5 text-pink-500"></i> Trazo:
+            </span>
+            <div class="flex-1 grid grid-cols-2 bg-purple-100/80 p-0.5 rounded-2xl border border-purple-200/70 text-[11px] font-semibold">
+                <button type="button" onclick="setRouteGeometryMode('straight')" id="geom-straight-btn" class="py-1 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1 font-bold">
+                    <i data-lucide="minus" class="w-3 h-3"></i>
+                    <span>Líneas directas</span>
+                </button>
+                <button type="button" onclick="setRouteGeometryMode('road')" id="geom-road-btn" class="py-1 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1">
+                    <i data-lucide="navigation" class="w-3 h-3"></i>
+                    <span id="geom-road-label">Caminos reales</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 4. Seis Pestañas Compactas (Ruta, Notas, Info Zona, IA, Lugares, Circuitos) -->
+        <div class="flex items-center overflow-x-auto no-scrollbar border-b border-purple-200 bg-purple-100/60 text-[11px] font-bold shrink-0">
+            <button onclick="switchTab('ruta')" id="tab-btn-ruta" class="py-2 px-2.5 border-b-2 border-pink-500 text-pink-600 bg-white flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="route" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Ruta (<span id="routeCountBadge">0</span>)</span>
+            </button>
+            <button onclick="switchTab('notas')" id="tab-btn-notas" class="py-2 px-2.5 border-b-2 border-transparent text-purple-900/75 hover:text-pink-600 flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="notebook-pen" class="w-3.5 h-3.5 text-pink-500 shrink-0"></i>
+                <span>Notas</span>
+            </button>
+            <button onclick="switchTab('info')" id="tab-btn-info" class="py-2 px-2.5 border-b-2 border-transparent text-purple-900/75 hover:text-pink-600 flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="info" class="w-3.5 h-3.5 text-purple-500 shrink-0"></i>
+                <span>Info Zona</span>
+            </button>
+            <button onclick="switchTab('ia')" id="tab-btn-ia" class="py-2 px-2.5 border-b-2 border-transparent text-purple-900/75 hover:text-pink-600 flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-fuchsia-500 shrink-0"></i>
+                <span>IA</span>
+            </button>
+            <button onclick="switchTab('lugares')" id="tab-btn-lugares" class="py-2 px-2.5 border-b-2 border-transparent text-purple-900/75 hover:text-pink-600 flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Lugares</span>
+            </button>
+            <button onclick="switchTab('circuitos')" id="tab-btn-circuitos" class="py-2 px-2.5 border-b-2 border-transparent text-purple-900/75 hover:text-pink-600 flex items-center justify-center gap-1 shrink-0">
+                <i data-lucide="compass" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Circuitos</span>
+            </button>
+        </div>
+
+        <!-- 5. CONTENIDO DE LAS PESTAÑAS -->
+        <div id="sidebarContentArea" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+
+            <!-- PESTAÑA 1: RUTA -->
+            <div id="tab-ruta" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                <!-- Métricas, Alerta de Altura y Perfil SVG -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200/80 shadow-2xs space-y-2.5">
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-pink-50/80 p-2 rounded-2xl border border-pink-100">
+                            <span class="text-[10px] text-purple-900/65 font-semibold block">Paradas</span>
+                            <span id="statStops" class="font-display font-bold text-base text-pink-600">0</span>
+                        </div>
+                        <div class="bg-purple-50/80 p-2 rounded-2xl border border-purple-100">
+                            <span class="text-[10px] text-purple-900/65 font-semibold block">Dist. Estimada</span>
+                            <span id="statDist" class="font-display font-bold text-base text-purple-700">0 km</span>
+                        </div>
+                        <div class="bg-fuchsia-50/80 p-2 rounded-2xl border border-fuchsia-100">
+                            <span class="text-[10px] text-purple-900/65 font-semibold block">Altitud Máx.</span>
+                            <span id="statMaxAlt" class="font-display font-bold text-base text-fuchsia-600">0 m</span>
+                        </div>
+                    </div>
+
+                    <!-- Alerta dinámica de altura -->
+                    <div id="altitudeWarningBox" class="hidden rounded-2xl p-2.5 text-xs flex items-start gap-2 border">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                        <div id="altitudeWarningText"></div>
+                    </div>
+
+                    <!-- Perfil de Elevación SVG -->
+                    <div>
+                        <div class="flex items-center justify-between text-[11px] text-purple-900/75 mb-1">
+                            <span class="font-bold flex items-center gap-1"><i data-lucide="trending-up" class="w-3.5 h-3.5 text-pink-500"></i> Perfil de Elevación (m.s.n.m.)</span>
+                            <span class="text-[10px] font-medium">Cotas 2.400m / 3.300m</span>
+                        </div>
+                        <div class="w-full h-24 bg-gradient-to-b from-purple-50/70 to-pink-50/70 rounded-2xl border border-purple-200/70 overflow-hidden relative" id="elevationChartContainer">
+                            <div class="h-full flex items-center justify-center text-xs text-purple-900/50 italic">
+                                Agregá al menos 2 paradas para ver el perfil de altura
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones de Acción, Respaldo Total e Importación -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <button onclick="manualSaveRoute()" id="saveRouteBtn" class="bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 py-1.5 px-2 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs transition">
+                        <i data-lucide="save" class="w-3.5 h-3.5 text-pink-500"></i> <span id="saveRouteLabel">Guardar</span>
+                    </button>
+                    <button onclick="copyRouteSummaryDirect()" class="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white py-1.5 px-2 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> <span id="copySummaryLabel">Copiar texto</span>
+                    </button>
+                    <button onclick="downloadJSONFile()" title="Descargar respaldo completo: ruta, notas, excursiones y chat" class="bg-white hover:bg-pink-50 text-arena-800 border border-purple-200 py-1.5 px-2 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-pink-500"></i> <span>Respaldo</span>
+                    </button>
+                    <button onclick="triggerImportBackup()" title="Restaurar ruta, notas y chat desde un archivo JSON" class="bg-white hover:bg-purple-50 text-arena-800 border border-purple-200 py-1.5 px-2 rounded-2xl text-[11px] font-bold flex items-center justify-center gap-1 shadow-2xs transition">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-purple-600"></i> <span>Importar</span>
+                    </button>
+                </div>
+                <input type="file" id="importBackupInput" accept=".json,application/json" class="hidden" onchange="handleImportBackupFile(event)">
+
+                <!-- Selector de Vista: Lista Lineal vs Esquema Conceptual -->
+                <div class="flex items-center justify-between bg-purple-100/70 p-1 rounded-2xl border border-purple-200/80 text-[11px] font-bold">
+                    <button type="button" id="viewModeListBtn" onclick="setRouteViewMode('list')" class="flex-1 py-1.5 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1">
+                        <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i> <span>Troncal + Radiales</span>
+                    </button>
+                    <button type="button" id="viewModeConceptBtn" onclick="setRouteViewMode('concept')" class="flex-1 py-1.5 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1">
+                        <i data-lucide="git-fork" class="w-3.5 h-3.5"></i> <span>Mapa Conceptual</span>
+                    </button>
+                    <button type="button" onclick="clearRoute()" class="px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-50 transition flex items-center justify-center" title="Vaciar ruta">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Contenedor Esquema Conceptual (Oculto por defecto) -->
+                <div id="conceptMapContainer" class="hidden space-y-2.5"></div>
+
+                <!-- Lista de Paradas Troncales y sus Excursiones Radiales -->
+                <div id="routeListContainer" class="space-y-2.5">
+                </div>
+            </div>
+
+            <!-- PESTAÑA NUEVA: MIS NOTAS Y CHECKLIST DE VIAJE -->
+            <div id="tab-notas" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                <!-- Encabezado tierno del Cuaderno de Notas -->
+                <div class="bg-gradient-to-r from-pink-100/90 via-purple-100/90 to-fuchsia-100/90 border border-pink-200 rounded-3xl p-3.5 shadow-2xs space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-display font-bold text-sm text-purple-900 flex items-center gap-1.5">
+                            <span>🌷 Mi Cuaderno de Viaje</span>
+                        </h3>
+                        <span id="notesSavedIndicator" class="text-[10px] font-bold bg-white/90 text-pink-600 px-2.5 py-0.5 rounded-full border border-pink-200">
+                            Guardado ✓
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-purple-900/80 leading-relaxed">
+                        Anotá acá tus pendientes de hospedaje, horarios de colectivos, cosas para llevar en tu mochila de 40 L o cosas para comprar en Salta Capital.
+                    </p>
+                </div>
+
+                <!-- Bloc de Notas Libres -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="freeNotesTextarea" class="text-xs font-bold text-purple-900 flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-pink-500"></i> Notas personales y recuerdos
+                        </label>
+                        <button type="button" onclick="insertPackingTemplateInNotes()" class="text-[10px] font-bold bg-pink-50 hover:bg-pink-100 text-pink-600 border border-pink-200 px-2 py-0.5 rounded-full transition">
+                            + Pegar guía mochila 40 L
+                        </button>
+                    </div>
+                    <textarea
+                        id="freeNotesTextarea"
+                        rows="6"
+                        oninput="handleFreeNotesChange(this.value)"
+                        placeholder="Escribí acá lo que quieras recordar: direcciones de hospedajes, contactos de micros, ideas para dibujar o cafés lindos..."
+                        class="w-full bg-purple-50/40 focus:bg-white border border-purple-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 rounded-2xl p-3 text-xs text-arena-800 placeholder:text-purple-900/40 leading-relaxed outline-none transition"
+                    ></textarea>
+                </div>
+
+                <!-- Lista de Tareas / Checklist Interactiva -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-display font-bold text-xs text-purple-900 flex items-center gap-1.5">
+                            <span>🎀 Checklist de Preparativos y Equipaje</span>
+                        </h4>
+                        <span id="checklistProgressBadge" class="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">0/0</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            type="text"
+                            id="newChecklistItemInput"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();addChecklistItem();}"
+                            placeholder="Agregar ítem (ej. Comprar repelente en Salta)..."
+                            class="flex-1 bg-purple-50/60 focus:bg-white border border-purple-200 focus:border-pink-400 rounded-2xl px-3 py-1.5 text-xs text-arena-800 outline-none"
+                        >
+                        <button type="button" onclick="addChecklistItem()" class="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white px-3 py-1.5 rounded-2xl text-xs font-bold shrink-0 shadow-2xs transition">
+                            + Sumar
+                        </button>
+                    </div>
+
+                    <div id="tripChecklistContainer" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA NUEVA: INFORMACIÓN DE LA ZONA (NOA VERANO SIN AUTO) -->
+            <div id="tab-info" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                <!-- Banner Intro -->
+                <div class="bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500 text-white rounded-3xl p-3.5 shadow-sm space-y-1">
+                    <h3 class="font-display font-bold text-sm flex items-center gap-1.5">
+                        <span>🗺️ Guía Práctica del NOA (Enero – Febrero)</span>
+                    </h3>
+                    <p class="text-[11px] text-white/95 leading-relaxed">
+                        Todo lo que necesitás saber sobre clima de verano, altura, colectivos y ríos para disfrutar tranquila tu viaje sin auto.
+                    </p>
+                </div>
+
+                <!-- Tarjeta 1: Clima de Verano y Lluvias -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-2xl bg-pink-100 text-pink-600 flex items-center justify-center text-sm shrink-0">🌦️</span>
+                        <h4 class="font-display font-bold text-xs sm:text-sm text-purple-900">Clima en Enero y Febrero (Temporada de Lluvias)</h4>
+                    </div>
+                    <p class="text-xs text-arena-800/85 leading-relaxed">
+                        En verano los días suelen arrancar soleados y cálidos, pero por la tarde pueden caer <strong>chaparrones intensos de montaña</strong>.
+                    </p>
+                    <ul class="text-[11px] text-arena-800/80 space-y-1 pl-3 list-disc">
+                        <li><strong>Caminos de ripio (especialmente Iruya):</strong> Las lluvias pueden generar cortes momentáneos. Consultá siempre en la terminal de Humahuaca antes de subir y llevá efectivo en billetes chicos por si se corta la señal.</li>
+                        <li><strong>Amplitud térmica:</strong> En Salta (1.187 m) hace calor húmedo, pero en Humahuaca (3.012 m) e Iruya refresca mucho a la noche. Vestite en capas.</li>
+                    </ul>
+                </div>
+
+                <!-- Tarjeta 2: Altura y Aclimatación -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-sm shrink-0">🏔️</span>
+                        <h4 class="font-display font-bold text-xs sm:text-sm text-purple-900">Cuidado con la Altura (&gt; 2.400 m y &gt; 3.000 m)</h4>
+                    </div>
+                    <p class="text-xs text-arena-800/85 leading-relaxed">
+                        Tu itinerario sube de forma progresiva: <strong>Salta (1.187 m) → Cafayate (1.683 m) → Purmamarca (2.324 m) → Iruya (2.780 m) → Humahuaca (3.012 m)</strong>.
+                    </p>
+                    <ul class="text-[11px] text-arena-800/80 space-y-1 pl-3 list-disc">
+                        <li><strong>Primeras 48 hs en altura:</strong> Caminá despacio, tomá abundante agua o sales de rehidratación y evitá comidas muy pesadas o alcohol al llegar a Humahuaca.</li>
+                        <li><strong>Sol de altura:</strong> A más de 2.500 m la radiación UV es muy fuerte incluso cuando está nublado; usá FPS 50+ y gorra con cordón.</li>
+                    </ul>
+                </div>
+
+                <!-- Tarjeta 3: Ríos y Balnearios en Verano -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-2xl bg-fuchsia-100 text-fuchsia-600 flex items-center justify-center text-sm shrink-0">🏊‍♀️</span>
+                        <h4 class="font-display font-bold text-xs sm:text-sm text-purple-900">Ríos y Diques Seguros en Verano</h4>
+                    </div>
+                    <ul class="text-[11px] text-arena-800/80 space-y-1 pl-3 list-disc">
+                        <li><strong>Dique Cabra Corral (Coronel Moldes):</strong> Al ser un embalse regulado, es mucho más estable que los ríos de quebrada. Llevá sandalias ajustables u ojotas porque sus costas tienen piedras y tierra.</li>
+                        <li><strong>Vaqueros, San Lorenzo y La Caldera:</strong> Ideales en días despejados. Si ves que el agua se enturbia o llueve en los cerros, salí de inmediato de la orilla por riesgo de crecidas repentinas.</li>
+                    </ul>
+                </div>
+
+                <!-- Tarjeta 4: Transporte Público sin Auto -->
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-2xl bg-pink-100 text-pink-600 flex items-center justify-center text-sm shrink-0">🚌</span>
+                        <h4 class="font-display font-bold text-xs sm:text-sm text-purple-900">Moverse en Colectivos de Línea</h4>
+                    </div>
+                    <ul class="text-[11px] text-arena-800/80 space-y-1 pl-3 list-disc">
+                        <li><strong>Salta Capital y alrededores:</strong> Tarjeta SAETA (Línea 7 a San Lorenzo, 6C a Vaqueros, 6 a La Caldera).</li>
+                        <li><strong>Tramos largos:</strong> Sacá con anticipación los pasajes <em>Salta ↔ Cafayate</em> (Flecha Bus / El Indio, ~4 hs) y <em>Salta ↔ Humahuaca</em> (Balut / Evelia).</li>
+                        <li><strong>Quebrada e Iruya:</strong> Entre Purmamarca, Tilcara y Humahuaca hay colectivos cada 20–30 min sobre Ruta 9. Para Iruya salen colectivos locales desde la terminal de Humahuaca.</li>
+                    </ul>
+                </div>
+
+                <!-- Tarjeta 5: Fichas Rápidas por Subregión -->
+                <div class="bg-purple-50/90 rounded-3xl p-3.5 border border-purple-200 space-y-2">
+                    <h4 class="font-display font-bold text-xs text-purple-900">🌸 Resumen de tus Zonas Clave</h4>
+                    <div class="space-y-2 text-[11px]">
+                        <div class="bg-white p-2.5 rounded-2xl border border-pink-100">
+                            <p class="font-bold text-pink-600">Salta Capital y Valle de Lerma (1.037 – 1.450 m)</p>
+                            <p class="text-arena-800/80 mt-0.5">Base perfecta para museos (MAAM, Güemes, Cabildo, Pajcha), bici en Vaqueros/San Lorenzo y descanso en Coronel Moldes.</p>
+                        </div>
+                        <div class="bg-white p-2.5 rounded-2xl border border-purple-100">
+                            <p class="font-bold text-purple-700">Valles Calchaquíes – Cafayate (1.683 – 2.280 m)</p>
+                            <p class="text-arena-800/80 mt-0.5">Clima seco soleado, bodegas caminables desde la plaza, bicis, Quebrada de las Conchas y conexión al sur hacia Quilmes y Tafí del Valle.</p>
+                        </div>
+                        <div class="bg-white p-2.5 rounded-2xl border border-fuchsia-100">
+                            <p class="font-bold text-fuchsia-700">Quebrada de Humahuaca e Iruya (2.324 – 3.012 m)</p>
+                            <p class="text-arena-800/80 mt-0.5">Cerros multicolores, pueblos de adobe y caminatas andinas. Purmamarca (2.324 m) es más amable de altura que Humahuaca (3.012 m).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 4: ASISTENTE IA -->
+            <div id="tab-ia" class="hidden flex-1 flex-col min-h-0 overflow-hidden bg-[#fdf8ff]">
+                
+                <!-- Encabezado fijo del Chat -->
+                <div class="px-3 pt-2.5 pb-1.5 shrink-0 space-y-2 bg-white border-b border-purple-100">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                <i data-lucide="bot" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-arena-800 truncate">Copiloto NOA 2027 (Gemini)</p>
+                                <p id="apiKeyStatusBadge" class="text-[10px] font-semibold text-pink-600 truncate">Falta configurar clave</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="togglePlanningLogDrawer()" id="toggleLogBtn" class="px-2 py-1 rounded-xl bg-purple-100/80 hover:bg-purple-200/80 border border-purple-200 text-[11px] font-bold text-purple-700 transition" title="Registro de decisiones y lugares">
+                                📋 Registro (<span id="planningLogCount">0</span>)
+                            </button>
+                            <button type="button" onclick="toggleApiKeyPanel()" class="px-2 py-1 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[11px] font-bold text-pink-600 transition">
+                                🔑 API Key
+                            </button>
+                            <button type="button" onclick="clearAIChat()" class="px-2 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-[11px] font-bold text-arena-800 transition">
+                                Limpiar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bloque compacto de Registro / Notas de Planificación -->
+                    <div id="planningLogDrawer" class="hidden p-2.5 rounded-2xl bg-purple-50/90 border border-purple-200 space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-purple-900 text-[11px]">Registro de planificación (guardado automático)</span>
+                            <button type="button" onclick="togglePlanningLogDrawer()" class="text-[10px] font-bold text-pink-600 hover:underline">Ocultar</button>
+                        </div>
+                        <div id="planningLogItems" class="max-h-28 overflow-y-auto space-y-1"></div>
+                        <div class="flex items-center gap-1.5">
+                            <input
+                                type="text"
+                                id="planningLogInput"
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();addPlanningLogNote();}"
+                                placeholder="Anotar lugar confirmado o acuerdo..."
+                                class="flex-1 bg-white border border-purple-200 focus:border-pink-400 rounded-xl px-2 py-1 text-[11px] text-arena-800 outline-none"
+                            >
+                            <button type="button" onclick="addPlanningLogNote()" class="bg-purple-600 hover:bg-purple-700 text-white px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">
+                                + Anotar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel desplegable de API Key gratuita de Google Gemini -->
+                    <div id="apiKeyConfigPanel" class="hidden p-2.5 rounded-2xl bg-pink-50/95 border border-pink-200 space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-pink-900 text-[11px]">Configurar clave gratuita de Google Gemini</span>
+                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-purple-700 underline hover:text-pink-600">
+                                Obtener clave gratis en Google AI Studio ↗
+                            </a>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input 
+                                type="password" 
+                                id="geminiApiKeyInput" 
+                                placeholder="Pegá tu clave acá (ej. AIzaSy...)" 
+                                class="flex-1 bg-white border border-pink-300 focus:border-purple-500 rounded-xl px-2.5 py-1.5 text-xs text-arena-800 outline-none"
+                            >
+                            <button type="button" onclick="toggleShowApiKey()" title="Mostrar / ocultar clave" class="px-2 py-1.5 bg-white border border-pink-300 rounded-xl text-arena-800/70 hover:text-pink-600">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="saveGeminiApiKey()" class="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition">
+                                Guardar clave
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tira horizontal compacta de consultas rápidas -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0 no-scrollbar pb-0.5">
+                        <button type="button" onclick="sendQuickPrompt('Revisá mi itinerario del 10 ene al 3 feb (Salta, Coronel Moldes, Cafayate, Humahuaca, Iruya, Purmamarca) y dame consejos de hospedaje y colectivos.')" class="px-2.5 py-1 rounded-full bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[11px] font-semibold text-pink-700 transition shrink-0">
+                            🌸 Revisar mi itinerario
+                        </button>
+                        <button type="button" onclick="sendQuickPrompt('Revisá las paradas que tengo en el mapa y advertirme sobre riesgos de altura (>2.400m y >3.000m) y lluvias o crecidas de ríos en enero/febrero.')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 text-[11px] font-semibold text-purple-700 transition shrink-0">
+                            🏔️ Riesgos altura/lluvias
+                        </button>
+                        <button type="button" onclick="sendQuickPrompt('Recomendame paseos tranquilos, cafés o talleres de dibujo/arte y ríos seguros cerca de Salta Capital, Cafayate y Purmamarca.')" class="px-2.5 py-1 rounded-full bg-fuchsia-50 hover:bg-fuchsia-100 border border-fuchsia-200 text-[11px] font-semibold text-fuchsia-700 transition shrink-0">
+                            🎨 Paseos y ríos lindos
+                        </button>
+                        <button type="button" onclick="sendQuickPrompt('¿Qué conviene llevar desde Buenos Aires y qué conviene comprar en Salta Capital para mi mochila de 40 litros?')" class="px-2.5 py-1 rounded-full bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[11px] font-semibold text-pink-700 transition shrink-0">
+                            🎒 Mochila 40 L
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Área de Mensajes del Chat -->
+                <div id="aiChatMessages" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5"></div>
+
+                <!-- Pie fijo abajo SIEMPRE VISIBLE -->
+                <form onsubmit="handleAIChatSubmit(event)" class="shrink-0 p-2.5 bg-white border-t border-purple-100 flex items-end gap-2">
+                    <textarea 
+                        id="aiUserInput" 
+                        rows="2" 
+                        onkeydown="handleAIInputKeydown(event)"
+                        placeholder="Escribí acá lo que quieras consultar sobre tu viaje..." 
+                        class="flex-1 bg-purple-50/50 focus:bg-white border border-purple-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-400/20 rounded-2xl px-3 py-2 text-xs text-arena-800 placeholder:text-purple-900/45 resize-none outline-none transition"
+                    ></textarea>
+                    <button type="button" id="aiCancelBtn" onclick="cancelAIRequest()" class="hidden bg-rose-500 hover:bg-rose-600 text-white px-3 py-2.5 rounded-2xl shadow-xs transition items-center justify-center font-bold text-xs shrink-0 h-[44px]" title="Cancelar consulta actual">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="aiSendBtn" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 disabled:opacity-50 text-white px-3.5 py-2.5 rounded-2xl shadow-xs transition flex items-center justify-center gap-1 font-bold text-xs shrink-0 h-[44px]">
+                        <span>Enviar</span>
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- PESTAÑA 5: LUGARES (Filtros por Provincia y Categoría) -->
+            <div id="tab-lugares" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                <div class="bg-white p-3.5 rounded-3xl border border-purple-200 shadow-2xs space-y-2.5">
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-purple-900/60 mb-1.5">Filtrar por Provincia:</p>
+                        <div class="flex flex-wrap gap-1.5" id="provinceFilters">
+                            <button onclick="toggleProvinceFilter('all')" data-prov="all" class="prov-chip px-2.5 py-1 rounded-full text-xs font-bold bg-purple-700 text-white ring-2 ring-offset-1 ring-purple-700 transition">Todas</button>
+                            <button onclick="toggleProvinceFilter('Salta')" data-prov="Salta" class="prov-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-pink-100 text-pink-800 hover:bg-pink-200 transition">Salta</button>
+                            <button onclick="toggleProvinceFilter('Jujuy')" data-prov="Jujuy" class="prov-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 hover:bg-purple-200 transition">Jujuy</button>
+                            <button onclick="toggleProvinceFilter('Tucumán')" data-prov="Tucumán" class="prov-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-200 transition">Tucumán</button>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-purple-100 pt-2">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-purple-900/60 mb-1.5">Filtrar por Categoría:</p>
+                        <div class="flex flex-wrap gap-1.5" id="categoryFilters">
+                            <button onclick="toggleFilter('all')" data-cat="all" class="filter-chip active px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-700 text-white ring-2 ring-offset-1 ring-purple-700 transition">Todos</button>
+                            <button onclick="toggleFilter('destino')" data-cat="destino" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-pink-100 text-pink-800 hover:bg-pink-200 transition">🌸 Destinos</button>
+                            <button onclick="toggleFilter('rio')" data-cat="rio" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-fuchsia-100 text-fuchsia-800 hover:bg-fuchsia-200 transition">🏊 Ríos seguros</button>
+                            <button onclick="toggleFilter('cultura')" data-cat="cultura" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 hover:bg-rose-200 transition">🏛️ Cultura y Museos</button>
+                            <button onclick="toggleFilter('puna')" data-cat="puna" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 hover:bg-purple-200 transition">⚠️ Altura &gt;2.400m</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="poiCatalogList" class="space-y-2.5">
+                </div>
+            </div>
+
+            <!-- PESTAÑA 6: CIRCUITOS SUGERIDOS -->
+            <div id="tab-circuitos" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                <div class="bg-pink-50 border border-pink-200 rounded-3xl p-3 text-xs text-pink-900">
+                    <strong>Tip sin auto (Enero/Febrero):</strong> Aprovechá del 10 al 15 de enero en Salta Capital para museos y ríos cercanos, y desde el 15 viajá en colectivos de línea hacia Valles Calchaquíes, Tucumán o Quebrada de Humahuaca.
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 border-2 border-pink-300 shadow-2xs space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-pink-700 bg-pink-50 px-2.5 py-0.5 rounded-full">Tu Itinerario Confirmado • 24 noches</span>
+                        <span class="text-[11px] font-semibold text-purple-900/60">10 Ene – 3 Feb</span>
+                    </div>
+                    <h3 class="font-display font-bold text-sm text-arena-800">Itinerario Definido (Salta, Cafayate, Quebrada e Iruya)</h3>
+                    <p class="text-xs text-arena-800/75 leading-relaxed">
+                        Salta Capital (10–15 ene) → Coronel Moldes (15–17 ene) → Cafayate (17–23 ene) → Humahuaca (23–26 ene) → Iruya (26–28 ene) → Purmamarca (28 ene–1 feb) → Salta Capital (1–3 feb).
+                    </p>
+                    <button onclick="loadDefinedChatItinerary()" class="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white py-2 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs">
+                        <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> Cargar itinerario con fechas exactas
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-pink-700 bg-pink-50 px-2.5 py-0.5 rounded-full">Salta • Valles</span>
+                        <span class="text-[11px] font-semibold text-purple-900/60">~520 km • Máx 2.280m</span>
+                    </div>
+                    <h3 class="font-display font-bold text-sm text-arena-800">Vuelta a los Valles Calchaquíes</h3>
+                    <p class="text-xs text-arena-800/75 leading-relaxed">
+                        Salta Capital → Cachi → Seclantás → Molinos → Cafayate → Quebrada de las Conchas → Salta Capital. Ideal en colectivos por Ruta 40 y Ruta 68.
+                    </p>
+                    <button onclick="loadPresetRoute('valles')" class="w-full bg-pink-500 hover:bg-pink-600 text-white py-2 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Cargar este circuito en el mapa
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full">Salta → Tucumán</span>
+                        <span class="text-[11px] font-semibold text-purple-900/60">~440 km • Máx 3.042m</span>
+                    </div>
+                    <h3 class="font-display font-bold text-sm text-arena-800">Corredor Cafayate → Tafí del Valle → Tucumán</h3>
+                    <p class="text-xs text-arena-800/75 leading-relaxed">
+                        Salta Capital → Cafayate → Ruinas de Quilmes → Amaicha del Valle → Abra del Infiernillo (3.042m) → Tafí del Valle → El Mollar → San Miguel de Tucumán.
+                    </p>
+                    <button onclick="loadPresetRoute('tucuman')" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Cargar este circuito en el mapa
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-700 bg-fuchsia-50 px-2.5 py-0.5 rounded-full">Jujuy + Iruya</span>
+                        <span class="text-[11px] font-semibold text-purple-900/60">~780 km • Máx 4.350m</span>
+                    </div>
+                    <h3 class="font-display font-bold text-sm text-arena-800">Quebrada de Humahuaca, Hornocal e Iruya</h3>
+                    <p class="text-xs text-arena-800/75 leading-relaxed">
+                        Salta Capital → Purmamarca → Tilcara → Humahuaca → Serranía de Hornocal (4.350m) → Iruya → Salinas Grandes (3.450m). Aclimatación escalonada.
+                    </p>
+                    <button onclick="loadPresetRoute('jujuy')" class="w-full bg-fuchsia-600 hover:bg-fuchsia-700 text-white py-2 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Cargar este circuito en el mapa
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-3xl p-3.5 border border-purple-200 shadow-2xs space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full">Verano y Ríos • Sin Altura</span>
+                        <span class="text-[11px] font-semibold text-purple-900/60">~95 km • Máx 1.450m</span>
+                    </div>
+                    <h3 class="font-display font-bold text-sm text-arena-800">Ríos Seguros y Museos en Salta Capital</h3>
+                    <p class="text-xs text-arena-800/75 leading-relaxed">
+                        Salta Capital → Vaqueros → San Lorenzo → La Caldera → Chicoana → Coronel Moldes → MAAM y Museo Güemes. En bici o colectivos SAETA.
+                    </p>
+                    <button onclick="loadPresetRoute('relax')" class="w-full bg-rose-500 hover:bg-rose-600 text-white py-2 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Cargar este circuito en el mapa
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- CONTENEDOR DEL MAPA LEAFLET A LA DERECHA -->
+    <main class="relative flex-1 h-[36vh] md:h-full min-h-0">
+        <div id="map"></div>
+
+        <!-- Banner flotante de ayuda en modo dibujo -->
+        <div id="drawingToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-5 md:translate-x-0 z-[1000] bg-purple-900/90 backdrop-blur-md text-white px-4 py-2 rounded-full shadow-xl text-xs font-semibold flex items-center gap-2 border border-pink-300/30 pointer-events-none transition-opacity duration-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-400 animate-ping"></span>
+            <span>Hacé clic en un lugar del mapa para sumar una parada ✨</span>
+        </div>
+    </main>
+
+    <!-- MODAL DE CONFIRMACIÓN LIMPIAR -->
+    <div id="confirmModal" class="fixed inset-0 bg-purple-950/40 backdrop-blur-xs z-[2000] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-purple-200 space-y-4">
+            <h3 class="font-display font-bold text-base text-arena-800">¿Limpiar toda la ruta?</h3>
+            <p class="text-xs text-arena-800/75">Se eliminarán todas las paradas trazadas actualmente en el mapa. Esta acción no se puede deshacer.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-2xl text-xs font-bold text-arena-800 hover:bg-purple-50">Cancelar</button>
+                <button onclick="confirmClearRoute()" class="px-4 py-2 rounded-2xl text-xs font-bold bg-rose-500 hover:bg-rose-600 text-white">Sí, limpiar ruta</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. BASE DE DATOS CURADA: SALTA, JUJUY Y TUCUMÁN
+        // ==========================================
+        const POIS = [
+            // --- SALTA ---
+            {
+                id: 'salta-capital',
+                name: 'Salta Capital (10 al 15 de enero)',
+                province: 'Salta',
+                category: 'destino',
+                lat: -24.7883,
+                lng: -65.4106,
+                altitude: 1187,
+                transportTip: 'Estadía inicial confirmada del 10 al 15 de enero. Colectivos urbanos SAETA y Terminal de Ómnibus para salir desde el 15 hacia Valles, Puna, Jujuy o Tucumán.',
+                desc: 'Primera etapa del viaje (10–15 ene): descanso, aclimatación suave, museos a pie y escapadas en bici o SAETA antes de seguir viaje.',
+                summerRiverSafety: 'En días de tormenta estival evitar acercarse a márgenes de ríos serranos cercanos hasta que baje el caudal.'
+            },
+            {
+                id: 'vaqueros',
+                name: 'Vaqueros',
+                province: 'Salta',
+                category: 'rio',
+                lat: -24.6914,
+                lng: -65.4119,
+                altitude: 1250,
+                transportTip: 'Colectivo SAETA 6C o ideal para ir en bicicleta desde Salta Capital (12 km).',
+                desc: 'Pueblo arbolado con playas amplias sobre los ríos Vaqueros y Wierna, muy elegido en verano para pasar el día.',
+                summerRiverSafety: 'Río seguro con agua clara en días despejados; salir inmediatamente si el agua se enturbia o llueve en los cerros.'
+            },
+            {
+                id: 'san-lorenzo',
+                name: 'San Lorenzo',
+                province: 'Salta',
+                category: 'rio',
+                lat: -24.7258,
+                lng: -65.4952,
+                altitude: 1450,
+                transportTip: 'Colectivo SAETA Línea 7 desde el centro de Salta (30 min) o salida en bicicleta.',
+                desc: 'Quebrada de San Lorenzo con microclima fresco de yungas, reserva natural y río de montaña con pozones cristalinos.',
+                summerRiverSafety: 'Por ser quebrada angosta de montaña, en enero/febrero respetar cartelería municipal y no cruzar cauces tras lluvias.'
+            },
+            {
+                id: 'la-caldera',
+                name: 'La Caldera / Dique Campo Alegre',
+                province: 'Salta',
+                category: 'rio',
+                lat: -24.6006,
+                lng: -65.3811,
+                altitude: 1420,
+                transportTip: 'Colectivo SAETA 6 (La Caldera) por camino de cornisa verde y arbolado.',
+                desc: 'Río La Caldera con balnearios naturales y cercanía al Dique Campo Alegre rodeado de cerros verdes.',
+                summerRiverSafety: 'Preferir sectores habilitados con baja corriente y vigilar el cielo hacia el norte durante la tarde.'
+            },
+            {
+                id: 'chicoana',
+                name: 'Chicoana',
+                province: 'Salta',
+                category: 'rio',
+                lat: -25.1061,
+                lng: -65.5333,
+                altitude: 1432,
+                transportTip: 'Colectivo SAETA / interurbano desde Salta Terminal (45 min).',
+                desc: 'Portal de la Quebrada de Escoipe y Cuesta del Obispo, con arroyos frescos, historia gaucha y paradores.',
+                summerRiverSafety: 'Arroyos agradables para refrescarse; evitar internarse en la Quebrada de Escoipe durante alertas de tormenta.'
+            },
+            {
+                id: 'coronel-moldes',
+                name: 'Coronel Moldes / Dique Cabra Corral',
+                province: 'Salta',
+                category: 'rio',
+                lat: -25.2789,
+                lng: -65.4792,
+                altitude: 1037,
+                transportTip: 'Colectivos frecuentes desde Salta Capital (1 hora por Ruta 68).',
+                desc: 'Gran espejo de agua rodeado de cerros con sectores habilitados para baño, miradores y paseos náuticos.',
+                summerRiverSafety: 'Al ser embalse regulado es más estable que los ríos de quebrada; bañarse solo en playas habilitadas.'
+            },
+            {
+                id: 'cachi',
+                name: 'Cachi',
+                province: 'Salta',
+                category: 'destino',
+                lat: -25.1203,
+                lng: -66.1653,
+                altitude: 2280,
+                transportTip: 'Bus Ale Hnos desde Salta Terminal (4.5 hs atravesando la Cuesta del Obispo).',
+                desc: 'Pueblo colonial de adobe al pie del Nevado de Cachi. Excelente escalón intermedio de altitud (2.280m).',
+                summerRiverSafety: 'El río Calchaquí en verano suele traer sedimento rojizo y crecidas; disfrutar sus riberas con precaución.'
+            },
+            {
+                id: 'seclantas',
+                name: 'Seclantás',
+                province: 'Salta',
+                category: 'destino',
+                lat: -25.2981,
+                lng: -66.2458,
+                altitude: 2220,
+                transportTip: 'Colectivo local por Ruta 40 desde Cachi o caminata/bici por el Camino de los Artesanos.',
+                desc: 'Cuna del poncho salteño, talleres de telares tradicionales y acceso a excursiones hacia Cuevas de Acsibi.',
+                summerRiverSafety: 'En temporada de lluvias consultar estado de badenes de Ruta 40 antes de tomar el colectivo.'
+            },
+            {
+                id: 'molinos',
+                name: 'Molinos',
+                province: 'Salta',
+                category: 'destino',
+                lat: -25.4375,
+                lng: -66.2936,
+                altitude: 2020,
+                transportTip: 'Colectivos de línea por Ruta 40 conectando Cachi, Angastaco y Cafayate.',
+                desc: 'Pueblo histórico tranquilo con iglesia del siglo XVIII, casonas de adobe y paseos a pie.',
+                summerRiverSafety: 'Río de valle amplio; en enero/febrero evitar cruzar a pie si hubo lluvias en las cumbres.'
+            },
+            {
+                id: 'quebrada-conchas',
+                name: 'Quebrada de las Conchas / Garganta del Diablo',
+                province: 'Salta',
+                category: 'destino',
+                lat: -25.7364,
+                lng: -65.7161,
+                altitude: 1650,
+                transportTip: 'Sobre Ruta 68 entre Salta y Cafayate. Se visita en excursión o bajando en paradores del bus.',
+                desc: 'Reserva natural con formaciones rocosas rojizas monumentales, El Anfiteatro y miradores escénicos.',
+                summerRiverSafety: 'No ingresar al interior de cañadones secos si se observan nubes de tormenta en las laderas.'
+            },
+            {
+                id: 'cafayate',
+                name: 'Cafayate',
+                province: 'Salta',
+                category: 'destino',
+                lat: -26.0728,
+                lng: -65.9777,
+                altitude: 1683,
+                transportTip: 'Buses directos desde Salta (4 hs por RN 68) y conexión hacia Quilmes, Amaicha y Tafí del Valle (Tucumán).',
+                desc: 'Capital del Torrontés con bodegas caminables desde la plaza, clima seco soleado y ríos cercanos (Río Colorado).',
+                summerRiverSafety: 'Las cascadas del Río Colorado se visitan con guía local y únicamente con buen tiempo.'
+            },
+            {
+                id: 'san-antonio-cobres',
+                name: 'San Antonio de los Cobres',
+                province: 'Salta',
+                category: 'puna',
+                lat: -24.2256,
+                lng: -66.3189,
+                altitude: 3775,
+                transportTip: 'Colectivos Ale Hnos por Ruta 51 o excursiones combinadas con Tren a las Nubes.',
+                desc: 'Corazón de la Puna salteña (3.775m). Alerta alta de apunamiento: subir tras haber aclimatado, hidratarse y caminar lento.',
+                summerRiverSafety: 'Clima frío y ventoso incluso en enero; llevar abrigo impermeable para lluvias de tarde.'
+            },
+            {
+                id: 'iruya',
+                name: 'Iruya',
+                province: 'Salta',
+                category: 'puna',
+                lat: -22.7919,
+                lng: -65.2169,
+                altitude: 2780,
+                transportTip: 'Acceso sin auto en colectivo de montaña desde Humahuaca (Jujuy), cruzando el Abra del Cóndor (4.000m).',
+                desc: 'Pueblo colgado entre cerros multicolores a 2.780m. Caminata clásica hacia San Isidro siguiendo el lecho del río.',
+                summerRiverSafety: 'En enero/febrero las lluvias pueden cortar temporalmente el camino de ripio; chequear salidas en Humahuaca.'
+            },
+            {
+                id: 'maam',
+                name: 'Museo MAAM (Salta)',
+                province: 'Salta',
+                category: 'cultura',
+                lat: -24.7889,
+                lng: -65.4109,
+                altitude: 1187,
+                transportTip: 'A pie frente a la Plaza 9 de Julio, Salta Capital.',
+                desc: 'Museo de Arqueología de Alta Montaña: imprescindible antes de ir a la Puna para conocer los Niños del Llullaillaco.',
+                summerRiverSafety: 'Actividad cultural bajo techo ideal para tardes de lluvia veraniega en Salta.'
+            },
+            {
+                id: 'museo-guemes',
+                name: 'Museo Güemes (Salta)',
+                province: 'Salta',
+                category: 'cultura',
+                lat: -24.7876,
+                lng: -65.4126,
+                altitude: 1187,
+                transportTip: 'A pie en Calle España 730, casco histórico de Salta Capital.',
+                desc: 'Museo interactivo y audiovisual sobre la gesta gaucha y la historia de Martín Miguel de Güemes.',
+                summerRiverSafety: 'Recorrido urbano a pie en pleno centro de Salta Capital.'
+            },
+            {
+                id: 'museo-pajcha',
+                name: 'Museo Pajcha (Salta)',
+                province: 'Salta',
+                category: 'cultura',
+                lat: -24.7805,
+                lng: -65.4112,
+                altitude: 1190,
+                transportTip: 'A pie en Calle 20 de Febrero 831, cerca de la estación de tren.',
+                desc: 'Arte étnico americano: textiles, cerámica, máscaras y cosmovisión de los pueblos originarios del NOA.',
+                summerRiverSafety: 'Excelente paseo cultural a pie dentro de la ciudad.'
+            },
+            {
+                id: 'cabildo-salta',
+                name: 'Cabildo de Salta',
+                province: 'Salta',
+                category: 'cultura',
+                lat: -24.7896,
+                lng: -65.4103,
+                altitude: 1187,
+                transportTip: 'A pie sobre Caseros 549, frente a la Plaza 9 de Julio.',
+                desc: 'Museo Histórico del Norte en el cabildo colonial mejor conservado de Argentina, con patios y recovas.',
+                summerRiverSafety: 'Paseo peatonal céntrico sin exposición a crecidas.'
+            },
+
+            // --- JUJUY ---
+            {
+                id: 'ss-jujuy',
+                name: 'San Salvador de Jujuy',
+                province: 'Jujuy',
+                category: 'destino',
+                lat: -24.1858,
+                lng: -65.2995,
+                altitude: 1259,
+                transportTip: 'Colectivos frecuentes desde Salta (2 hs). Terminal clave para combinar hacia la Quebrada de Humahuaca.',
+                desc: 'Capital jujeña entre ríos y cerros verdes, punto de enlace principal hacia Purmamarca, Tilcara y Humahuaca.',
+                summerRiverSafety: 'Los ríos Grande y Xibi Xibi tienen fuertes crecidas estivales; pasear solo por parques y pasarelas elevadas.'
+            },
+            {
+                id: 'yala',
+                name: 'Yala / Lagunas y ríos',
+                province: 'Jujuy',
+                category: 'rio',
+                lat: -24.1225,
+                lng: -65.4794,
+                altitude: 1450,
+                transportTip: 'Colectivo urbano desde San Salvador de Jujuy (30 min hacia las yungas).',
+                desc: 'Parque Provincial Potrero de Yala, lagunas rodeadas de selva nublada, senderos y arroyos cristalinos.',
+                summerRiverSafety: 'Disfrutar arroyos y lagunas en días despejados; salir del cauce ante lluvias en las laderas.'
+            },
+            {
+                id: 'purmamarca',
+                name: 'Purmamarca / Cerro de los Siete Colores',
+                province: 'Jujuy',
+                category: 'destino',
+                lat: -23.7467,
+                lng: -65.4986,
+                altitude: 2324,
+                transportTip: 'Colectivos directos desde Salta (3.5 hs) o S.S. de Jujuy (1.5 hs). Paseo de los Colorados a pie.',
+                desc: 'Pueblo pintoresco al pie del Cerro de los Siete Colores. Altura ideal (2.324m) para aclimatar antes de subir a la Puna.',
+                summerRiverSafety: 'El río Purmamarca suele estar seco o con poco caudal, pero puede crecer rápido tras tormentas de verano.'
+            },
+            {
+                id: 'tilcara',
+                name: 'Tilcara / Pucará',
+                province: 'Jujuy',
+                category: 'puna',
+                lat: -23.5775,
+                lng: -65.3936,
+                altitude: 2465,
+                transportTip: 'Colectivos cada 20-30 min sobre Ruta 9 desde Purmamarca o Jujuy. Ideal para caminar y andar en bici.',
+                desc: 'Corazón cultural de la Quebrada con el Pucará de Tilcara, museos, peñas y caminatas hacia la Garganta del Diablo.',
+                summerRiverSafety: 'Precaución leve de altura (2.465m): caminar a ritmo tranquilo el primer día y tomar abundante agua.'
+            },
+            {
+                id: 'humahuaca',
+                name: 'Humahuaca',
+                province: 'Jujuy',
+                category: 'puna',
+                lat: -23.2053,
+                lng: -65.3506,
+                altitude: 3012,
+                transportTip: 'Buses directos por Ruta 9 y punto de salida de colectivos hacia Iruya y excursiones al Hornocal.',
+                desc: 'Ciudad histórica a 3.012m con calles empedradas, Monumento a los Héroes de la Independencia y ambiente andino.',
+                summerRiverSafety: 'Altitud superior a 3.000m: evitar esfuerzos bruscos al subir escalinatas.'
+            },
+            {
+                id: 'hornocal',
+                name: 'Serranía de Hornocal',
+                province: 'Jujuy',
+                category: 'puna',
+                lat: -23.2931,
+                lng: -65.1889,
+                altitude: 4350,
+                transportTip: 'Excursión o remis compartido desde la plaza de Humahuaca (45 min por camino de montaña).',
+                desc: 'Cerro de los 14 Colores a 4.350 m.s.n.m. Alerta crítica de altura: subir tras varios días de aclimatación y permanecer poco tiempo.',
+                summerRiverSafety: 'En enero/febrero subir preferentemente por la mañana antes de que se nuble la cumbre.'
+            },
+            {
+                id: 'salinas-grandes',
+                name: 'Salinas Grandes',
+                province: 'Jujuy',
+                category: 'puna',
+                lat: -23.6333,
+                lng: -65.9000,
+                altitude: 3450,
+                transportTip: 'Excursión o remis compartido desde Purmamarca cruzando la Cuesta de Lipán (4.170m).',
+                desc: 'Inmenso salar a 3.450m. Alerta de altura: llevar lentes de sol, protector solar, agua y abrigo.',
+                summerRiverSafety: 'En verano el salar suele cubrirse con una fina lámina de agua que crea efecto espejo increíble.'
+            },
+
+            // --- TUCUMÁN (CONEXIÓN DESDE CAFAYATE POR RN40 Y RP307) ---
+            {
+                id: 'ruinas-quilmes',
+                name: 'Ruinas de Quilmes',
+                province: 'Tucumán',
+                category: 'cultura',
+                lat: -26.4639,
+                lng: -66.0369,
+                altitude: 1850,
+                transportTip: 'Sobre RN 40 a 50 km al sur de Cafayate: accesible en bus hacia Amaicha/Tafí o excursión desde Cafayate.',
+                desc: 'Ciudad Sagrada de Quilmes: mayor asentamiento precolombino de Argentina, reconstruido al pie del cerro.',
+                summerRiverSafety: 'Clima seco de valle; llevar gorra y agua para recorrer las laderas a pie.'
+            },
+            {
+                id: 'amaicha-del-valle',
+                name: 'Amaicha del Valle',
+                province: 'Tucumán',
+                category: 'destino',
+                lat: -26.5917,
+                lng: -65.9167,
+                altitude: 1960,
+                transportTip: 'Buses directos desde Cafayate (1.5 hs) y hacia Tafí del Valle / San Miguel de Tucumán.',
+                desc: 'Pueblo vallisto soleado con el Museo Pachamama, bodegas comunitarias y calles tranquilas para caminar.',
+                summerRiverSafety: 'Río Amaicha de régimen estival; consultar en el pueblo antes de acercarse tras tormentas.'
+            },
+            {
+                id: 'abra-del-infiernillo',
+                name: 'Abra del Infiernillo',
+                province: 'Tucumán',
+                category: 'puna',
+                lat: -26.7361,
+                lng: -65.7744,
+                altitude: 3042,
+                transportTip: 'Paso obligado en el colectivo o excursión entre Amaicha del Valle y Tafí del Valle (RP 307).',
+                desc: 'Punto más alto de la ruta tucumana (3.042m) con alerta de altura; marca el paso de los valles secos a las nubes.',
+                summerRiverSafety: 'Suele haber neblina y viento fresco en verano; llevar campera a mano en el colectivo.'
+            },
+            {
+                id: 'tafi-del-valle',
+                name: 'Tafí del Valle',
+                province: 'Tucumán',
+                category: 'rio',
+                lat: -26.8528,
+                lng: -65.7097,
+                altitude: 2014,
+                transportTip: 'Colectivos frecuentes (Empresa Aconquija) desde Amaicha/Cafayate y desde San Miguel de Tucumán.',
+                desc: 'Valle verde de altura moderada (2.014m), ideal para alquilar bicicleta, caminar hacia cascadas y recorrer el Dique La Angostura.',
+                summerRiverSafety: 'Arroyos de montaña cristalinos y playas junto al dique; evitar cruzar ríos si llueve en los cerros.'
+            },
+            {
+                id: 'el-mollar',
+                name: 'El Mollar',
+                province: 'Tucumán',
+                category: 'cultura',
+                lat: -26.9389,
+                lng: -65.7042,
+                altitude: 1980,
+                transportTip: 'A pocos minutos de Tafí del Valle en bicicleta, caminata o colectivo local junto al Dique La Angostura.',
+                desc: 'Reserva Arqueológica Los Menhires con monolitos tallados de la cultura Tafí y vistas panorámicas del embalse.',
+                summerRiverSafety: 'Sector de embalse tranquilo para caminar y pedalear por la costanera.'
+            },
+            {
+                id: 'quebrada-de-los-sosa',
+                name: 'Quebrada de los Sosa',
+                province: 'Tucumán',
+                category: 'rio',
+                lat: -27.0333,
+                lng: -65.6500,
+                altitude: 1100,
+                transportTip: 'Descenso escénico por RP 307 en bus entre Tafí del Valle y San Miguel de Tucumán.',
+                desc: 'Reserva natural de selva de Yungas exuberante, miradores (El Indio) y río de montaña encajonado.',
+                summerRiverSafety: 'En enero/febrero es zona muy lluviosa: admirar el río desde los miradores seguros de la ruta.'
+            },
+            {
+                id: 'san-miguel-tucuman',
+                name: 'San Miguel de Tucumán',
+                province: 'Tucumán',
+                category: 'cultura',
+                lat: -26.8331,
+                lng: -65.2036,
+                altitude: 431,
+                transportTip: 'Gran Terminal de Ómnibus con buses frecuentes desde Tafí del Valle y regresos directos a Salta Capital (4.5 hs).',
+                desc: 'Casa Histórica de la Independencia, centro caminable y nodo clave para cerrar el circuito sur del NOA.',
+                summerRiverSafety: 'Calor húmedo de verano en el llano (431m); ideal combinar con escapadas a los cerros de San Javier.'
+            }
+        ];
+
+        // ==========================================
+        // 2. ESTADO GLOBAL
+        // ==========================================
+        let map;
+        let baseLayers = {};
+        let poiLayerGroup;
+        let routeLayerGroup;
+        let searchMarkerLayer;
+        let activeFilter = 'all';
+        let activeProvince = 'all';
+        let isDrawingMode = true;
+        let currentRoute = [];
+        let searchDebounceTimer = null;
+        let lastSearchResults = [];
+
+        const CATEGORY_CONFIG = {
+            destino: { color: '#ec4899', label: 'Destino', icon: 'mountain' },
+            rio:     { color: '#c026d3', label: 'Río seguro', icon: 'waves' },
+            cultura: { color: '#f43f5e', label: 'Cultura / Museo', icon: 'landmark' },
+            puna:    { color: '#9333ea', label: 'Altura >2.400m', icon: 'alert-triangle' },
+            search:  { color: '#a855f7', label: 'Búsqueda Mapa', icon: 'search' },
+            custom:  { color: '#db2777', label: 'Punto Libre', icon: 'map-pin' }
+        };
+
+        const PROVINCE_BADGES = {
+            'Salta':   { bg: 'bg-pink-100', text: 'text-pink-800', border: 'border-pink-200' },
+            'Jujuy':   { bg: 'bg-purple-100', text: 'text-purple-800', border: 'border-purple-200' },
+            'Tucumán': { bg: 'bg-fuchsia-100', text: 'text-fuchsia-800', border: 'border-fuchsia-200' }
+        };
+
+        const TRANSPORT_LINE_STYLES = {
+            'Colectivo': { color: '#ec4899', weight: 4.2, dashArray: null, className: '' },
+            'Excursión': { color: '#9333ea', weight: 4, dashArray: '10, 7', className: 'animated-route-line' },
+            'Bicicleta': { color: '#c026d3', weight: 4, dashArray: '3, 7', className: '' },
+            'Caminata':  { color: '#f43f5e', weight: 4, dashArray: '6, 6', className: '' }
+        };
+
+        // ==========================================
+        // 3. INICIALIZACIÓN DEL MAPA Y CAPAS
+        // ==========================================
+        function initApp() {
+            map = L.map('map', {
+                zoomControl: false
+            }).setView([-24.85, -65.55], 7);
+
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            baseLayers = {
+                osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors',
+                    maxZoom: 18
+                }),
+                topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    attribution: 'Map data: &copy; OpenStreetMap, SRTM | Map style: &copy; OpenTopoMap',
+                    maxZoom: 17
+                }),
+                sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri',
+                    maxZoom: 18
+                })
+            };
+
+            baseLayers.osm.addTo(map);
+
+            poiLayerGroup = L.layerGroup().addTo(map);
+            routeLayerGroup = L.layerGroup().addTo(map);
+            searchMarkerLayer = L.layerGroup().addTo(map);
+
+            document.addEventListener('click', (e) => {
+                const searchContainer = document.getElementById('placeSearchInput')?.parentElement?.parentElement;
+                if (searchContainer && !searchContainer.contains(e.target)) {
+                    document.getElementById('searchResultsDropdown').classList.add('hidden');
+                }
+            });
+
+            map.on('click', async function(e) {
+                if (!isDrawingMode) return;
+                const lat = Number(e.latlng.lat.toFixed(4));
+                const lng = Number(e.latlng.lng.toFixed(4));
+                
+                const uid = Date.now() + Math.random().toString(16).slice(2);
+                const estimatedAlt = estimateAltitudeFromCoords(lat, lng);
+                
+                currentRoute.push({
+                    uid: uid,
+                    name: `Parada libre (${lat}, ${lng})`,
+                    province: inferProvinceFromCoords(lat),
+                    lat: lat,
+                    lng: lng,
+                    altitude: estimatedAlt,
+                    category: 'custom',
+                    transport: 'Colectivo',
+                    date: 'Enero 2027',
+                    stayDuration: 'Por definir',
+                    notes: '',
+                    excursions: []
+                });
+                saveToLocalStorage();
+                updateRouteUI();
+
+                const realAlt = await fetchRealElevation(lat, lng);
+                if (realAlt !== null) {
+                    const stopIdx = currentRoute.findIndex(s => s.uid === uid);
+                    if (stopIdx !== -1) {
+                        currentRoute[stopIdx].altitude = realAlt;
+                        saveToLocalStorage();
+                        updateRouteUI();
+                    }
+                }
+            });
+
+            loadFromLocalStorage();
+            if (currentRoute.length === 0) {
+                loadDefinedChatItinerary(false);
+            }
+            loadNotesAndChecklistFromStorage();
+            loadAIChatFromStorage();
+            initApiKeyUI();
+            renderPOIMarkers();
+            renderPOICatalog();
+            updateRouteUI();
+            lucide.createIcons();
+        }
+
+        async function fetchRealElevation(lat, lng) {
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lng}`);
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (data && Array.isArray(data.elevation) && data.elevation.length > 0) {
+                    return Math.round(data.elevation[0]);
+                }
+            } catch (err) {
+                console.warn('No se pudo obtener altitud real:', err);
+            }
+            return null;
+        }
+
+        // ==========================================
+        // 4. BUSCADOR HÍBRIDO DE LUGARES
+        // ==========================================
+        function normalizeText(str) {
+            return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function handleSearchFocus() {
+            const val = document.getElementById('placeSearchInput').value.trim();
+            if (val.length >= 2) {
+                document.getElementById('searchResultsDropdown').classList.remove('hidden');
+            }
+        }
+
+        function clearSearchInput() {
+            const input = document.getElementById('placeSearchInput');
+            input.value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            document.getElementById('searchResultsDropdown').classList.add('hidden');
+            searchMarkerLayer.clearLayers();
+        }
+
+        function handleSearchInput(rawQuery) {
+            const query = rawQuery.trim();
+            const clearBtn = document.getElementById('clearSearchBtn');
+            const dropdown = document.getElementById('searchResultsDropdown');
+
+            if (query.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            if (query.length < 2) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const normQuery = normalizeText(query);
+            const curatedMatches = POIS.filter(poi =>
+                normalizeText(poi.name).includes(normQuery) ||
+                normalizeText(poi.province).includes(normQuery) ||
+                normalizeText(poi.desc).includes(normQuery)
+            ).map(poi => ({
+                source: 'curated',
+                id: poi.id,
+                name: poi.name,
+                province: poi.province,
+                subtitle: `${poi.province} • ${CATEGORY_CONFIG[poi.category].label} • ${poi.altitude.toLocaleString('es-AR')} m`,
+                lat: poi.lat,
+                lng: poi.lng,
+                altitude: poi.altitude,
+                category: poi.category,
+                desc: poi.desc
+            }));
+
+            renderSearchDropdown(curatedMatches, [], true);
+
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(async () => {
+                await fetchNominatimPlaces(query, curatedMatches);
+            }, 350);
+        }
+
+        async function fetchNominatimPlaces(query, curatedMatches) {
+            const spinner = document.getElementById('searchSpinner');
+            spinner.classList.remove('hidden');
+            try {
+                const viewbox = '-68.6,-21.7,-62.3,-28.1';
+                const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Argentina')}&viewbox=${viewbox}&bounded=1&limit=6&addressdetails=1&accept-language=es`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                const osmMatches = (data || []).map(item => {
+                    const shortName = item.name || item.display_name.split(',')[0];
+                    const state = item.address?.state || '';
+                    let detectedProv = inferProvinceFromCoords(parseFloat(item.lat));
+                    if (normalizeText(state).includes('jujuy')) detectedProv = 'Jujuy';
+                    else if (normalizeText(state).includes('tucuman')) detectedProv = 'Tucumán';
+                    else if (normalizeText(state).includes('salta')) detectedProv = 'Salta';
+
+                    return {
+                        source: 'osm',
+                        id: `osm-${item.place_id}`,
+                        name: shortName,
+                        province: detectedProv,
+                        subtitle: `${detectedProv} • ${item.display_name.split(',').slice(1, 3).join(',').trim() || 'NOA'}`,
+                        lat: parseFloat(item.lat),
+                        lng: parseFloat(item.lon),
+                        altitude: null,
+                        category: 'search',
+                        desc: item.display_name
+                    };
+                }).filter(osm => !curatedMatches.some(cur => Math.abs(cur.lat - osm.lat) < 0.012 && Math.abs(cur.lng - osm.lng) < 0.012));
+
+                renderSearchDropdown(curatedMatches, osmMatches, false);
+            } catch (err) {
+                renderSearchDropdown(curatedMatches, [], false);
+            } finally {
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function renderSearchDropdown(curated, osm, isLoadingOSM) {
+            const dropdown = document.getElementById('searchResultsDropdown');
+            lastSearchResults = [...curated, ...osm];
+            dropdown.classList.remove('hidden');
+
+            if (lastSearchResults.length === 0 && !isLoadingOSM) {
+                dropdown.innerHTML = `<div class="p-3 text-center text-xs text-purple-900/60">No se encontraron lugares con ese nombre.</div>`;
+                return;
+            }
+
+            let html = '';
+            lastSearchResults.forEach((item, idx) => {
+                const pBadge = PROVINCE_BADGES[item.province] || PROVINCE_BADGES['Salta'];
+                html += `
+                    <div class="p-2.5 hover:bg-pink-50/80 transition flex items-center justify-between gap-2 cursor-pointer" onclick="selectSearchResult(${idx})">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <p class="text-xs font-bold text-arena-800 truncate">${escapeHTML(item.name)}</p>
+                                <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full ${pBadge.bg} ${pBadge.text} shrink-0">${escapeHTML(item.province)}</span>
+                            </div>
+                            <p class="text-[10px] text-purple-900/65 truncate">${escapeHTML(item.subtitle)}</p>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); quickAddSearchResult(${idx})" class="shrink-0 bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-xl shadow-2xs transition">
+                            + Ruta
+                        </button>
+                    </div>
+                `;
+            });
+            dropdown.innerHTML = html;
+        }
+
+        async function selectSearchResult(idx) {
+            const item = lastSearchResults[idx];
+            if (!item) return;
+            document.getElementById('searchResultsDropdown').classList.add('hidden');
+            map.flyTo([item.lat, item.lng], 12, { duration: 1 });
+        }
+
+        async function quickAddSearchResult(idx) {
+            const item = lastSearchResults[idx];
+            if (!item) return;
+            document.getElementById('searchResultsDropdown').classList.add('hidden');
+            if (item.source === 'curated') {
+                addPOIToRouteById(item.id);
+                return;
+            }
+            let altitude = item.altitude;
+            if (altitude === null) {
+                const fetched = await fetchRealElevation(item.lat, item.lng);
+                altitude = fetched !== null ? fetched : estimateAltitudeFromCoords(item.lat, item.lng);
+            }
+            addStopToRoute({
+                name: item.name,
+                province: item.province || inferProvinceFromCoords(item.lat),
+                lat: Number(item.lat.toFixed(4)),
+                lng: Number(item.lng.toFixed(4)),
+                altitude: altitude,
+                category: 'search',
+                transport: 'Colectivo',
+                date: 'Enero 2027',
+                stayDuration: 'Por definir',
+                notes: '',
+                excursions: []
+            });
+            switchTab('ruta');
+        }
+
+        function inferProvinceFromCoords(lat) {
+            if (lat > -24.35) return 'Jujuy';
+            if (lat < -26.25) return 'Tucumán';
+            return 'Salta';
+        }
+
+        function estimateAltitudeFromCoords(lat, lng) {
+            if (lng < -66.1 && lat > -24.7) return 3800;
+            if (lat > -23.8) return 2600;
+            if (lat < -26.3 && lng < -65.65) return 2000;
+            if (lat < -26.3 && lng >= -65.65) return 600;
+            if (lng < -65.8 && lat <= -24.7 && lat >= -25.6) return 2400;
+            if (lat < -25.6) return 1700;
+            return 1250;
+        }
+
+        function setBaseLayer(type) {
+            Object.values(baseLayers).forEach(layer => map.removeLayer(layer));
+            baseLayers[type].addTo(map);
+            ['osm', 'topo', 'sat'].forEach(key => {
+                const btn = document.getElementById(`layer-${key}`);
+                if (!btn) return;
+                btn.className = key === type
+                    ? 'px-2 py-1 rounded-xl bg-white text-pink-600 shadow-2xs transition font-bold'
+                    : 'px-2 py-1 rounded-xl text-purple-900/70 hover:text-pink-600 transition';
+            });
+        }
+
+        // ==========================================
+        // 5. RENDERIZADO DE MARCADORES Y FILTROS
+        // ==========================================
+        function getFilteredPOIs() {
+            return POIS.filter(poi => {
+                const matchCat = activeFilter === 'all'
+                    || (activeFilter === 'puna' ? poi.altitude >= 2400 : poi.category === activeFilter);
+                const matchProv = activeProvince === 'all' || poi.province === activeProvince;
+                return matchCat && matchProv;
+            });
+        }
+
+        function renderPOIMarkers() {
+            poiLayerGroup.clearLayers();
+            getFilteredPOIs().forEach(poi => {
+                const cfg = CATEGORY_CONFIG[poi.category] || CATEGORY_CONFIG.destino;
+                const pBadge = PROVINCE_BADGES[poi.province] || PROVINCE_BADGES['Salta'];
+
+                const customIcon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="marker-pin" style="background-color: ${cfg.color};"><div class="marker-pin-inner"><i data-lucide="${cfg.icon}" class="w-4 h-4"></i></div></div>`,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 34],
+                    popupAnchor: [0, -32]
+                });
+
+                const marker = L.marker([poi.lat, poi.lng], { icon: customIcon });
+                const popupHTML = `
+                    <div class="font-sans text-arena-800">
+                        <div class="p-3 text-white" style="background-color: ${cfg.color}">
+                            <div class="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold opacity-95 mb-1">
+                                <span class="bg-black/20 px-1.5 py-0.5 rounded-full">${escapeHTML(poi.province)} • ${cfg.label}</span>
+                                <span>${poi.altitude.toLocaleString('es-AR')} m</span>
+                            </div>
+                            <h4 class="font-display font-bold text-sm leading-snug">${escapeHTML(poi.name)}</h4>
+                        </div>
+                        <div class="p-3 space-y-2 bg-white">
+                            <p class="text-xs text-arena-800/80 leading-relaxed">${escapeHTML(poi.desc)}</p>
+                            <div class="bg-purple-50 p-2 rounded-xl border border-purple-100 text-[11px] text-purple-950/80">
+                                <strong>🚌 Sin auto:</strong> ${escapeHTML(poi.transportTip)}
+                            </div>
+                            <button type="button" onclick="addPOIToRouteById('${poi.id}')" class="w-full py-2 px-3 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                                <span>+ Agregar a mi ruta</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                marker.bindPopup(popupHTML);
+                marker.on('popupopen', () => lucide.createIcons());
+                marker.addTo(poiLayerGroup);
+            });
+            lucide.createIcons();
+        }
+
+        function renderPOICatalog() {
+            const container = document.getElementById('poiCatalogList');
+            if (!container) return;
+            container.innerHTML = '';
+
+            getFilteredPOIs().forEach(poi => {
+                const cfg = CATEGORY_CONFIG[poi.category] || CATEGORY_CONFIG.destino;
+                const pBadge = PROVINCE_BADGES[poi.province] || PROVINCE_BADGES['Salta'];
+
+                const card = document.createElement('div');
+                card.className = 'bg-white p-3 rounded-3xl border border-purple-200 shadow-2xs hover:border-pink-300 transition flex items-start justify-between gap-2.5';
+                card.innerHTML = `
+                    <div class="space-y-1 flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${pBadge.bg} ${pBadge.text} ${pBadge.border}">${escapeHTML(poi.province)}</span>
+                            <span class="text-[10px] font-semibold bg-purple-50 px-2 py-0.5 rounded-full text-purple-900">${poi.altitude.toLocaleString('es-AR')} m</span>
+                        </div>
+                        <h4 class="font-display font-bold text-xs sm:text-sm text-arena-800 cursor-pointer hover:text-pink-600" onclick="focusOnPOI('${poi.id}')">${escapeHTML(poi.name)}</h4>
+                        <p class="text-[11px] text-arena-800/75 line-clamp-2">${escapeHTML(poi.desc)}</p>
+                    </div>
+                    <div class="flex flex-col gap-1.5 shrink-0">
+                        <button type="button" onclick="addPOIToRouteById('${poi.id}')" title="Agregar a la ruta" class="p-2 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white rounded-2xl transition">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" onclick="focusOnPOI('${poi.id}')" title="Ver en mapa" class="p-2 bg-purple-50 hover:bg-purple-200 text-purple-800 rounded-2xl transition">
+                            <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function focusOnPOI(id) {
+            const poi = POIS.find(p => p.id === id);
+            if (poi) map.flyTo([poi.lat, poi.lng], 12, { duration: 1 });
+        }
+
+        function toggleProvinceFilter(prov) {
+            activeProvince = prov;
+            document.querySelectorAll('.prov-chip').forEach(btn => {
+                btn.classList.toggle('ring-2', btn.dataset.prov === prov);
+                btn.classList.toggle('ring-offset-1', btn.dataset.prov === prov);
+                btn.classList.toggle('ring-purple-700', btn.dataset.prov === prov);
+            });
+            renderPOIMarkers();
+            renderPOICatalog();
+        }
+
+        function toggleFilter(cat) {
+            activeFilter = cat;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.classList.toggle('ring-2', btn.dataset.cat === cat);
+                btn.classList.toggle('ring-offset-1', btn.dataset.cat === cat);
+                btn.classList.toggle('ring-purple-700', btn.dataset.cat === cat);
+            });
+            renderPOIMarkers();
+            renderPOICatalog();
+        }
+
+        // ==========================================
+        // 6. GESTIÓN DE RUTA, TRAZADO REAL Y MAPA CONCEPTUAL
+        // ==========================================
+        let routeGeometryMode = 'straight';
+        let routeViewMode = 'list';
+        const roadGeometryCache = {};
+
+        function setRouteGeometryMode(mode) {
+            routeGeometryMode = mode;
+            const straightBtn = document.getElementById('geom-straight-btn');
+            const roadBtn = document.getElementById('geom-road-btn');
+            if (straightBtn && roadBtn) {
+                straightBtn.className = mode === 'straight'
+                    ? 'py-1 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1 font-bold'
+                    : 'py-1 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1';
+                roadBtn.className = mode === 'road'
+                    ? 'py-1 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1 font-bold'
+                    : 'py-1 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1';
+            }
+            updateRouteUI();
+        }
+
+        function setRouteViewMode(mode) {
+            routeViewMode = mode;
+            const listBtn = document.getElementById('viewModeListBtn');
+            const conceptBtn = document.getElementById('viewModeConceptBtn');
+            const listContainer = document.getElementById('routeListContainer');
+            const conceptContainer = document.getElementById('conceptMapContainer');
+
+            if (listBtn && conceptBtn) {
+                listBtn.className = mode === 'list'
+                    ? 'flex-1 py-1.5 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1'
+                    : 'flex-1 py-1.5 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1';
+                conceptBtn.className = mode === 'concept'
+                    ? 'flex-1 py-1.5 px-2 rounded-xl bg-white text-pink-600 shadow-2xs transition flex items-center justify-center gap-1'
+                    : 'flex-1 py-1.5 px-2 rounded-xl text-purple-900/70 hover:text-pink-600 transition flex items-center justify-center gap-1';
+            }
+
+            if (listContainer && conceptContainer) {
+                listContainer.classList.toggle('hidden', mode !== 'list');
+                conceptContainer.classList.toggle('hidden', mode !== 'concept');
+            }
+            if (mode === 'concept') renderConceptMap();
+        }
+
+        async function fetchRoadSegmentCoords(lat1, lng1, lat2, lng2) {
+            const key = `${lat1.toFixed(4)},${lng1.toFixed(4)}->${lat2.toFixed(4)},${lng2.toFixed(4)}`;
+            if (roadGeometryCache[key]) return roadGeometryCache[key];
+
+            try {
+                const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('OSRM error');
+                const data = await res.json();
+                const route = data?.routes?.[0];
+                if (route?.geometry?.coordinates?.length > 1) {
+                    const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
+                    const result = { latLngs, distanceKm: route.distance / 1000 };
+                    roadGeometryCache[key] = result;
+                    return result;
+                }
+            } catch (e) {
+                console.warn('Fallback a línea directa en tramo vial:', e);
+            }
+            return { latLngs: [[lat1, lng1], [lat2, lng2]], distanceKm: calculateDistanceKm(lat1, lng1, lat2, lng2) };
+        }
+
+        function addPOIToRouteById(id) {
+            const poi = POIS.find(p => p.id === id);
+            if (!poi) return;
+
+            let defaultTransport = 'Colectivo';
+            if (poi.category === 'cultura') defaultTransport = 'Caminata';
+            if (['vaqueros', 'san-lorenzo', 'tafi-del-valle', 'el-mollar'].includes(poi.id)) defaultTransport = 'Bicicleta';
+            if (['hornocal', 'salinas-grandes'].includes(poi.id)) defaultTransport = 'Excursión';
+
+            addStopToRoute({
+                poiId: poi.id,
+                name: poi.name,
+                province: poi.province,
+                lat: poi.lat,
+                lng: poi.lng,
+                altitude: poi.altitude,
+                category: poi.category,
+                transport: defaultTransport,
+                date: 'Enero 2027',
+                stayDuration: 'Por definir',
+                notes: '',
+                excursions: []
+            });
+            map.closePopup();
+        }
+
+        function addStopToRoute(stopObj) {
+            currentRoute.push({
+                uid: Date.now() + Math.random().toString(16).slice(2),
+                ...stopObj
+            });
+            saveToLocalStorage();
+            updateRouteUI();
+        }
+
+        function removeStop(index) {
+            currentRoute.splice(index, 1);
+            saveToLocalStorage();
+            updateRouteUI();
+        }
+
+        function moveStop(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= currentRoute.length) return;
+            const temp = currentRoute[index];
+            currentRoute[index] = currentRoute[targetIndex];
+            currentRoute[targetIndex] = temp;
+            saveToLocalStorage();
+            updateRouteUI();
+        }
+
+        function updateStopField(index, field, value) {
+            if (currentRoute[index]) {
+                currentRoute[index][field] = value;
+                saveToLocalStorage();
+            }
+        }
+
+        function addQuickExcursionToStop(stopIndex) {
+            const stop = currentRoute[stopIndex];
+            if (!stop) return;
+            if (!Array.isArray(stop.excursions)) stop.excursions = [];
+
+            const nearbyPoi = POIS.find(p => p.id !== stop.poiId && p.province === stop.province) || POIS[1];
+            stop.excursions.push({
+                uid: 'exc-' + Date.now(),
+                name: `Excursión desde ${stop.name.split('(')[0].trim()}`,
+                province: stop.province || 'Salta',
+                lat: Number((stop.lat + 0.06).toFixed(4)),
+                lng: Number((stop.lng + 0.05).toFixed(4)),
+                altitude: stop.altitude,
+                transport: 'Excursión',
+                notes: `Ida y vuelta en el día (ej. ${nearbyPoi.name})`
+            });
+            saveToLocalStorage();
+            updateRouteUI();
+        }
+
+        function removeExcursionFromStop(stopIndex, excIndex) {
+            if (currentRoute[stopIndex]?.excursions) {
+                currentRoute[stopIndex].excursions.splice(excIndex, 1);
+                saveToLocalStorage();
+                updateRouteUI();
+            }
+        }
+
+        function clearRoute() {
+            if (currentRoute.length === 0) return;
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+        }
+
+        function confirmClearRoute() {
+            currentRoute = [];
+            saveToLocalStorage();
+            updateRouteUI();
+            closeConfirmModal();
+        }
+
+        function manualSaveRoute() {
+            saveToLocalStorage();
+            const btn = document.getElementById('saveRouteBtn');
+            const label = document.getElementById('saveRouteLabel');
+            if (btn && label) {
+                label.textContent = '¡Guardado!';
+                setTimeout(() => { label.textContent = 'Guardar'; }, 1800);
+            }
+        }
+
+        function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c * 1.28;
+        }
+
+        async function updateRouteUI() {
+            routeLayerGroup.clearLayers();
+            let totalDist = 0;
+
+            if (currentRoute.length > 1) {
+                for (let i = 1; i < currentRoute.length; i++) {
+                    const prev = currentRoute[i - 1];
+                    const curr = currentRoute[i];
+                    let segCoords = [[prev.lat, prev.lng], [curr.lat, curr.lng]];
+                    let segDist = calculateDistanceKm(prev.lat, prev.lng, curr.lat, curr.lng);
+
+                    if (routeGeometryMode === 'road') {
+                        const roadRes = await fetchRoadSegmentCoords(prev.lat, prev.lng, curr.lat, curr.lng);
+                        segCoords = roadRes.latLngs;
+                        segDist = roadRes.distanceKm;
+                    }
+                    totalDist += segDist;
+
+                    L.polyline(segCoords, { color: '#ffffff', weight: 6, opacity: 0.9 }).addTo(routeLayerGroup);
+                    L.polyline(segCoords, {
+                        color: '#ec4899',
+                        weight: 3.8,
+                        dashArray: routeGeometryMode === 'road' ? null : '8, 8',
+                        className: routeGeometryMode === 'road' ? '' : 'animated-route-line'
+                    }).addTo(routeLayerGroup);
+                }
+            }
+
+            currentRoute.forEach((stop, idx) => {
+                const badgeIcon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="route-order-badge">${idx + 1}</div>`,
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13]
+                });
+                L.marker([stop.lat, stop.lng], { icon: badgeIcon, interactive: false }).addTo(routeLayerGroup);
+
+                const excs = Array.isArray(stop.excursions) ? stop.excursions : [];
+                excs.forEach((exc, eIdx) => {
+                    L.polyline([[stop.lat, stop.lng], [exc.lat, exc.lng]], {
+                        color: '#c026d3',
+                        weight: 2.8,
+                        dashArray: '5, 6'
+                    }).addTo(routeLayerGroup);
+
+                    const excIcon = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div class="excursion-order-badge">⇄ ${idx + 1}.${eIdx + 1}</div>`,
+                        iconSize: [44, 20],
+                        iconAnchor: [22, 10]
+                    });
+                    L.marker([exc.lat, exc.lng], { icon: excIcon, interactive: false }).addTo(routeLayerGroup);
+                });
+            });
+
+            let maxAlt = 0;
+            let maxStopName = '';
+            currentRoute.forEach(stop => {
+                if (stop.altitude > maxAlt) {
+                    maxAlt = stop.altitude;
+                    maxStopName = stop.name;
+                }
+            });
+
+            document.getElementById('routeCountBadge').textContent = currentRoute.length;
+            document.getElementById('statStops').textContent = currentRoute.length;
+            document.getElementById('statDist').textContent = `${Math.round(totalDist)} km`;
+            document.getElementById('statMaxAlt').textContent = `${maxAlt.toLocaleString('es-AR')} m`;
+
+            const warnBox = document.getElementById('altitudeWarningBox');
+            const warnText = document.getElementById('altitudeWarningText');
+            if (maxAlt >= 3300) {
+                warnBox.className = 'rounded-2xl p-2.5 text-xs flex items-start gap-2 border bg-purple-100/90 border-purple-300 text-purple-950';
+                warnText.innerHTML = `<strong>Alerta Altura Elevada (${maxAlt.toLocaleString('es-AR')}m en ${escapeHTML(maxStopName)}):</strong> Subí progresivamente, hidratate bien y caminá despacio.`;
+                warnBox.classList.remove('hidden');
+            } else if (maxAlt >= 2400) {
+                warnBox.className = 'rounded-2xl p-2.5 text-xs flex items-start gap-2 border bg-pink-50 border-pink-200 text-pink-950';
+                warnText.innerHTML = `<strong>Precaución por Altitud (${maxAlt.toLocaleString('es-AR')}m en ${escapeHTML(maxStopName)}):</strong> Superás los 2.400m. Tomate el primer día con calma.`;
+                warnBox.classList.remove('hidden');
+            } else {
+                warnBox.classList.add('hidden');
+            }
+
+            renderElevationSVG();
+
+            const listContainer = document.getElementById('routeListContainer');
+            listContainer.innerHTML = '';
+
+            if (currentRoute.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-white rounded-3xl p-6 text-center border border-dashed border-purple-300 space-y-2">
+                        <i data-lucide="map-pin-off" class="w-8 h-8 text-pink-400 mx-auto"></i>
+                        <p class="text-xs font-bold text-arena-800">Tu itinerario está vacío</p>
+                        <p class="text-[11px] text-purple-900/65">Hacé clic en el mapa o cargá tu itinerario confirmado en la pestaña Circuitos.</p>
+                    </div>
+                `;
+            } else {
+                currentRoute.forEach((stop, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-3xl p-3 border border-purple-200 shadow-2xs space-y-2.5 relative';
+
+                    const prov = stop.province || inferProvinceFromCoords(stop.lat);
+                    const pBadge = PROVINCE_BADGES[prov] || PROVINCE_BADGES['Salta'];
+
+                    const isVeryHigh = stop.altitude >= 3300;
+                    const isModHigh = stop.altitude >= 2400;
+                    const altBadge = isVeryHigh
+                        ? `<span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded-full">⚠️ ${stop.altitude.toLocaleString('es-AR')}m</span>`
+                        : (isModHigh
+                            ? `<span class="text-[10px] font-bold bg-pink-100 text-pink-800 px-1.5 py-0.5 rounded-full">⛰️ ${stop.altitude.toLocaleString('es-AR')}m</span>`
+                            : `<span class="text-[10px] font-semibold bg-purple-50 text-purple-900 px-1.5 py-0.5 rounded-full">${stop.altitude.toLocaleString('es-AR')}m</span>`);
+
+                    const stayBadge = stop.stayDuration
+                        ? `<span class="text-[10px] font-bold bg-pink-100/90 text-pink-800 border border-pink-200 px-2 py-0.5 rounded-full">🌙 ${escapeHTML(stop.stayDuration)}</span>`
+                        : '';
+
+                    const excs = Array.isArray(stop.excursions) ? stop.excursions : [];
+                    const excsHTML = excs.length > 0
+                        ? `<div class="pl-3 border-l-2 border-fuchsia-300 space-y-1 pt-1">
+                            ${excs.map((ex, eIdx) => `
+                                <div class="flex items-center justify-between gap-1.5 bg-fuchsia-50/80 px-2.5 py-1 rounded-xl text-[11px] text-fuchsia-950">
+                                    <span>⇄ <strong>${escapeHTML(ex.name)}</strong>${ex.notes ? ` • ${escapeHTML(ex.notes)}` : ''}</span>
+                                    <button type="button" onclick="removeExcursionFromStop(${index}, ${eIdx})" class="text-rose-500 hover:text-rose-700 font-bold px-1">×</button>
+                                </div>
+                            `).join('')}
+                           </div>`
+                        : '';
+
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">${index + 1}</span>
+                                <div class="min-w-0">
+                                    <h4 class="font-display font-bold text-xs sm:text-sm text-arena-800 leading-tight truncate">${escapeHTML(stop.name)}</h4>
+                                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                        <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${pBadge.bg} ${pBadge.text} ${pBadge.border}">${escapeHTML(prov)}</span>
+                                        ${stayBadge}
+                                        ${altBadge}
+                                        ${index > 0 ? `<span class="text-[10px] text-purple-700 font-semibold">+${Math.round(calculateDistanceKm(currentRoute[index - 1].lat, currentRoute[index - 1].lng, stop.lat, stop.lng))} km troncal</span>` : '<span class="text-[10px] text-pink-600 font-semibold">Base inicial</span>'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button type="button" onclick="moveStop(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-1 text-purple-900/60 hover:text-pink-600 disabled:opacity-25" title="Subir">
+                                    <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" onclick="moveStop(${index}, 1)" ${index === currentRoute.length - 1 ? 'disabled' : ''} class="p-1 text-purple-900/60 hover:text-pink-600 disabled:opacity-25" title="Bajar">
+                                    <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                </button>
+                                <button type="button" onclick="removeStop(${index})" class="p-1 text-rose-400 hover:text-rose-600 ml-1" title="Eliminar parada">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-purple-100">
+                            <div>
+                                <label class="text-[10px] text-purple-900/60 font-semibold block mb-0.5">Transporte</label>
+                                <select onchange="updateStopField(${index}, 'transport', this.value)" class="w-full bg-purple-50/60 border border-purple-200 rounded-xl px-1.5 py-1 text-[11px] font-medium text-arena-800 focus:outline-none focus:border-pink-400">
+                                    <option value="Colectivo" ${stop.transport === 'Colectivo' ? 'selected' : ''}>🚌 Colectivo</option>
+                                    <option value="Excursión" ${stop.transport === 'Excursión' ? 'selected' : ''}>🚐 Excursión</option>
+                                    <option value="Bicicleta" ${stop.transport === 'Bicicleta' ? 'selected' : ''}>🚲 Bicicleta</option>
+                                    <option value="Caminata" ${stop.transport === 'Caminata' ? 'selected' : ''}>🥾 Caminata</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-purple-900/60 font-semibold block mb-0.5">Fechas</label>
+                                <input type="text" value="${escapeHTML(stop.date || '')}" onchange="updateStopField(${index}, 'date', this.value)" placeholder="17 al 23 Ene" class="w-full bg-purple-50/60 border border-purple-200 rounded-xl px-2 py-1 text-[11px] font-medium text-arena-800 focus:outline-none focus:border-pink-400">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-purple-900/60 font-semibold block mb-0.5">Días y noches</label>
+                                <input type="text" value="${escapeHTML(stop.stayDuration || '')}" onchange="updateStopField(${index}, 'stayDuration', this.value); updateRouteUI();" placeholder="6 días / 6 noches" class="w-full bg-pink-50/70 border border-pink-200 rounded-xl px-2 py-1 text-[11px] font-semibold text-pink-900 focus:outline-none focus:border-pink-400">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" value="${escapeHTML(stop.notes || '')}" onchange="updateStopField(${index}, 'notes', this.value)" placeholder="Notas de hospedaje o colectivos..." class="flex-1 bg-purple-50/40 border border-purple-200/80 rounded-xl px-2.5 py-1 text-[11px] text-arena-800 placeholder:text-purple-900/40 focus:outline-none focus:border-pink-400">
+                            <button type="button" onclick="addQuickExcursionToStop(${index})" class="shrink-0 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200 px-2 py-1 rounded-xl text-[10px] font-bold transition">
+                                + Excursión
+                            </button>
+                        </div>
+                        ${excsHTML}
+                    `;
+                    listContainer.appendChild(card);
+                });
+            }
+
+            if (routeViewMode === 'concept') renderConceptMap();
+            lucide.createIcons();
+        }
+
+        function renderConceptMap() {
+            const container = document.getElementById('conceptMapContainer');
+            if (!container) return;
+            if (currentRoute.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-3xl p-5 text-center border border-dashed border-purple-300 text-xs text-purple-900/60">Agregá paradas para visualizar el mapa conceptual.</div>`;
+                return;
+            }
+
+            container.innerHTML = currentRoute.map((stop, idx) => {
+                const excs = Array.isArray(stop.excursions) ? stop.excursions : [];
+                const branchesHTML = excs.length > 0
+                    ? `<div class="ml-6 mt-1.5 pl-3 border-l-2 border-dashed border-fuchsia-400 space-y-1">
+                        ${excs.map(ex => `<div class="bg-fuchsia-50 border border-fuchsia-200 rounded-2xl px-2.5 py-1 text-[11px] text-fuchsia-900">⇄ <strong>${escapeHTML(ex.name)}</strong></div>`).join('')}
+                       </div>`
+                    : '';
+                const connectorHTML = idx < currentRoute.length - 1
+                    ? `<div class="flex justify-center py-1 text-pink-500 font-bold text-xs">↓ ${escapeHTML(currentRoute[idx + 1].transport)}</div>`
+                    : '';
+
+                return `
+                    <div>
+                        <div class="bg-white border-2 border-pink-400/80 rounded-3xl p-2.5 shadow-2xs flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                                <div class="min-w-0">
+                                    <p class="font-display font-bold text-xs text-arena-800 truncate">${escapeHTML(stop.name)}</p>
+                                    <p class="text-[10px] text-purple-900/70">${escapeHTML(stop.date || 'Fecha a definir')}${stop.stayDuration ? ` • ${escapeHTML(stop.stayDuration)}` : ''} • ${stop.altitude} m</p>
+                                </div>
+                            </div>
+                            <span class="text-[10px] font-bold bg-pink-50 text-pink-700 px-2 py-0.5 rounded-full shrink-0">Base troncal</span>
+                        </div>
+                        ${branchesHTML}
+                        ${connectorHTML}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderElevationSVG() {
+            const container = document.getElementById('elevationChartContainer');
+            if (!container) return;
+            if (currentRoute.length < 2) {
+                container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-purple-900/50 italic">Agregá al menos 2 paradas para ver el perfil de altura</div>`;
+                return;
+            }
+
+            const width = 390;
+            const height = 96;
+            const padX = 18;
+            const padY = 14;
+            const maxChartAlt = Math.max(4500, ...currentRoute.map(s => s.altitude));
+            const minChartAlt = 300;
+
+            const getX = (i) => padX + (i / (currentRoute.length - 1)) * (width - padX * 2);
+            const getY = (alt) => height - padY - ((alt - minChartAlt) / (maxChartAlt - minChartAlt)) * (height - padY * 2);
+
+            const y2400 = getY(2400);
+            const y3300 = getY(3300);
+            const points = currentRoute.map((s, i) => `${getX(i)},${getY(s.altitude)}`).join(' ');
+            const areaPoints = `${getX(0)},${height - padY} ${points} ${getX(currentRoute.length - 1)},${height - padY}`;
+
+            const dotsSVG = currentRoute.map((s, i) => {
+                const cx = getX(i);
+                const cy = getY(s.altitude);
+                const color = s.altitude >= 3300 ? '#7e22ce' : (s.altitude >= 2400 ? '#ec4899' : '#a855f7');
+                return `
+                    <circle cx="${cx}" cy="${cy}" r="3.8" fill="${color}" stroke="#fff" stroke-width="1.5" />
+                    <text x="${cx}" y="${cy - 6}" font-size="8" font-weight="bold" fill="#4a3558" text-anchor="middle">${s.altitude}m</text>
+                `;
+            }).join('');
+
+            container.innerHTML = `
+                <svg viewBox="0 0 ${width} ${height}" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="altGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#ec4899" stop-opacity="0.35"/>
+                            <stop offset="100%" stop-color="#a855f7" stop-opacity="0.03"/>
+                        </linearGradient>
+                    </defs>
+                    <line x1="0" y1="${y3300}" x2="${width}" y2="${y3300}" stroke="#7e22ce" stroke-width="1" stroke-dasharray="3,3" opacity="0.55" />
+                    <text x="4" y="${y3300 - 2}" font-size="7" fill="#7e22ce" font-weight="bold">3.300m</text>
+                    <line x1="0" y1="${y2400}" x2="${width}" y2="${y2400}" stroke="#db2777" stroke-width="1" stroke-dasharray="3,3" opacity="0.6" />
+                    <text x="4" y="${y2400 - 2}" font-size="7" fill="#be185d" font-weight="bold">2.400m</text>
+                    <polygon points="${areaPoints}" fill="url(#altGrad)" />
+                    <polyline fill="none" stroke="#db2777" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${points}" />
+                    ${dotsSVG}
+                </svg>
+            `;
+        }
+
+        // ==========================================
+        // 7. ITINERARIO CONFIRMADO Y CIRCUITOS SUGERIDOS
+        // ==========================================
+        function loadDefinedChatItinerary(shouldCenter = true) {
+            currentRoute = [
+                {
+                    uid: 'stop-1-salta',
+                    poiId: 'salta-capital',
+                    name: 'Salta Capital',
+                    province: 'Salta',
+                    lat: -24.7883,
+                    lng: -65.4106,
+                    altitude: 1187,
+                    category: 'destino',
+                    transport: 'Colectivo',
+                    date: '10 al 15 Ene',
+                    stayDuration: '6 días / 5 noches',
+                    notes: 'Estadía inicial confirmada: aclimatación y museos.',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-2-moldes',
+                    poiId: 'coronel-moldes',
+                    name: 'Coronel Moldes / Dique Cabra Corral',
+                    province: 'Salta',
+                    lat: -25.2789,
+                    lng: -65.4792,
+                    altitude: 1037,
+                    category: 'rio',
+                    transport: 'Colectivo',
+                    date: '15 al 17 Ene',
+                    stayDuration: '3 días / 2 noches',
+                    notes: 'Dique Cabra Corral (llevar sandalias para costas de piedra/tierra).',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-3-cafayate',
+                    poiId: 'cafayate',
+                    name: 'Cafayate',
+                    province: 'Salta',
+                    lat: -26.0728,
+                    lng: -65.9777,
+                    altitude: 1683,
+                    category: 'destino',
+                    transport: 'Colectivo',
+                    date: '17 al 23 Ene',
+                    stayDuration: '7 días / 6 noches',
+                    notes: 'Bodegas a pie, bici y Quebrada de las Conchas.',
+                    excursions: [
+                        {
+                            uid: 'exc-cafayate-conchas',
+                            name: 'Quebrada de las Conchas',
+                            province: 'Salta',
+                            lat: -25.7364,
+                            lng: -65.7161,
+                            altitude: 1650,
+                            transport: 'Excursión',
+                            notes: 'Salida en el día desde Cafayate'
+                        }
+                    ]
+                },
+                {
+                    uid: 'stop-4-salta-escala',
+                    poiId: 'salta-capital',
+                    name: 'Salta Capital (Escala técnica)',
+                    province: 'Salta',
+                    lat: -24.7883,
+                    lng: -65.4106,
+                    altitude: 1187,
+                    category: 'destino',
+                    transport: 'Colectivo',
+                    date: '23 Ene',
+                    stayDuration: 'Paso en el día (0 noches)',
+                    notes: 'Reabastecimiento y conexión de colectivo hacia Humahuaca.',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-5-humahuaca',
+                    poiId: 'humahuaca',
+                    name: 'Humahuaca',
+                    province: 'Jujuy',
+                    lat: -23.2053,
+                    lng: -65.3506,
+                    altitude: 3012,
+                    category: 'puna',
+                    transport: 'Colectivo',
+                    date: '23 al 26 Ene',
+                    stayDuration: '4 días / 3 noches',
+                    notes: 'Primer contacto con altura >3.000 m: hidratarse y caminar despacio.',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-6-iruya',
+                    poiId: 'iruya',
+                    name: 'Iruya',
+                    province: 'Salta',
+                    lat: -22.7919,
+                    lng: -65.2169,
+                    altitude: 2780,
+                    category: 'puna',
+                    transport: 'Colectivo',
+                    date: '26 al 28 Ene',
+                    stayDuration: '3 días / 2 noches',
+                    notes: 'Pueblo colgado. Chequear camino de ripio por lluvias de verano.',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-7-purmamarca',
+                    poiId: 'purmamarca',
+                    name: 'Purmamarca / Cerro 7 Colores',
+                    province: 'Jujuy',
+                    lat: -23.7467,
+                    lng: -65.4986,
+                    altitude: 2324,
+                    category: 'destino',
+                    transport: 'Colectivo',
+                    date: '28 Ene al 1 Feb',
+                    stayDuration: '5 días / 4 noches',
+                    notes: 'Traslado Iruya → Humahuaca → Purmamarca el 28/1.',
+                    excursions: []
+                },
+                {
+                    uid: 'stop-8-salta-final',
+                    poiId: 'salta-capital',
+                    name: 'Salta Capital (Cierre)',
+                    province: 'Salta',
+                    lat: -24.7883,
+                    lng: -65.4106,
+                    altitude: 1187,
+                    category: 'destino',
+                    transport: 'Colectivo',
+                    date: '1 al 3 Feb',
+                    stayDuration: '3 días / 2 noches',
+                    notes: 'Cierre del viaje, compras finales y regreso.',
+                    excursions: []
+                }
+            ];
+
+            saveToLocalStorage();
+            updateRouteUI();
+            if (shouldCenter && map) {
+                switchTab('ruta');
+                const bounds = L.latLngBounds(currentRoute.map(s => [s.lat, s.lng]));
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        function loadPresetRoute(presetKey) {
+            let ids = [];
+            let transports = [];
+            let dates = [];
+            let stays = [];
+
+            if (presetKey === 'tucuman') {
+                ids = ['salta-capital', 'quebrada-conchas', 'cafayate', 'ruinas-quilmes', 'amaicha-del-valle', 'abra-del-infiernillo', 'tafi-del-valle', 'san-miguel-tucuman'];
+                transports = ['Colectivo', 'Excursión', 'Colectivo', 'Excursión', 'Colectivo', 'Colectivo', 'Colectivo', 'Colectivo'];
+                dates = ['18 Ene', '18 Ene', '18-20 Ene', '20 Ene', '20-21 Ene', '21 Ene', '21-23 Ene', '23-24 Ene'];
+                stays = ['Paso', 'En el día', '3 días / 2 noches', 'En el día', '2 días / 1 noche', 'Paso', '3 días / 2 noches', '2 días / 1 noche'];
+            } else if (presetKey === 'jujuy') {
+                ids = ['salta-capital', 'purmamarca', 'tilcara', 'humahuaca', 'hornocal', 'iruya', 'salinas-grandes'];
+                transports = ['Colectivo', 'Colectivo', 'Colectivo', 'Colectivo', 'Excursión', 'Colectivo', 'Excursión'];
+                dates = ['25 Ene', '25-26 Ene', '26-28 Ene', '28-29 Ene', '29 Ene', '30-31 Ene', '1 Feb'];
+                stays = ['Salida', '2 días / 1 noche', '3 días / 2 noches', '2 días / 1 noche', 'En el día', '2 días / 1 noche', 'En el día'];
+            } else if (presetKey === 'valles') {
+                ids = ['salta-capital', 'cachi', 'seclantas', 'molinos', 'cafayate', 'quebrada-conchas', 'salta-capital'];
+                transports = ['Colectivo', 'Colectivo', 'Colectivo', 'Colectivo', 'Colectivo', 'Excursión', 'Colectivo'];
+                dates = ['14 Ene', '14-16 Ene', '16 Ene', '17 Ene', '18-19 Ene', '19 Ene', '19 Ene'];
+                stays = ['Salida', '3 días / 2 noches', '1 día / 1 noche', '1 día / 1 noche', '2 días / 1 noche', 'En el día', 'Regreso'];
+            } else if (presetKey === 'relax') {
+                ids = ['salta-capital', 'vaqueros', 'san-lorenzo', 'la-caldera', 'chicoana', 'coronel-moldes', 'maam'];
+                transports = ['Caminata', 'Bicicleta', 'Bicicleta', 'Colectivo', 'Colectivo', 'Colectivo', 'Caminata'];
+                dates = ['11 Ene', '11 Ene', '12 Ene', '13 Ene', '14 Ene', '15-17 Ene', '14 Ene'];
+                stays = ['Base', 'En el día', 'En el día', 'En el día', 'En el día', '3 días / 2 noches', 'En el día'];
+            }
+
+            currentRoute = ids.map((id, idx) => {
+                const poi = POIS.find(p => p.id === id);
+                return {
+                    uid: Date.now() + idx + Math.random().toString(16).slice(2),
+                    poiId: poi.id,
+                    name: poi.name,
+                    province: poi.province,
+                    lat: poi.lat,
+                    lng: poi.lng,
+                    altitude: poi.altitude,
+                    category: poi.category,
+                    transport: transports[idx] || 'Colectivo',
+                    date: dates[idx] || 'Enero 2027',
+                    stayDuration: stays[idx] || 'Por definir',
+                    notes: '',
+                    excursions: []
+                };
+            });
+
+            saveToLocalStorage();
+            updateRouteUI();
+            switchTab('ruta');
+            const bounds = L.latLngBounds(currentRoute.map(s => [s.lat, s.lng]));
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+        // ==========================================
+        // 8. NAVEGACIÓN, NOTAS, CHECKLIST Y EXPORTACIÓN
+        // ==========================================
+        const NOTES_STORAGE_KEY = 'noa_2027_free_notes_v1';
+        const CHECKLIST_STORAGE_KEY = 'noa_2027_checklist_v1';
+        let tripChecklist = [
+            { text: 'Mochila de 40 L + mochila plegable de 15 L + cubre-mochila impermeable', done: false },
+            { text: 'Botiquín de altura (ibuprofeno, sales de rehidratación, curitas ampollas)', done: false },
+            { text: 'Block chico de dibujo, microfibras/lápices, libro y auriculares', done: false },
+            { text: 'Sandalias ajustables / ojotas para costas de piedra en Coronel Moldes', done: false },
+            { text: 'Comprar en Salta Capital: repelente y jabón líquido para lavar ropa', done: false }
+        ];
+
+        function loadNotesAndChecklistFromStorage() {
+            try {
+                const savedNotes = localStorage.getItem(NOTES_STORAGE_KEY);
+                const textarea = document.getElementById('freeNotesTextarea');
+                if (savedNotes !== null && textarea) textarea.value = savedNotes;
+
+                const savedChecklist = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+                if (savedChecklist) {
+                    const parsed = JSON.parse(savedChecklist);
+                    if (Array.isArray(parsed)) tripChecklist = parsed;
+                }
+            } catch (e) {
+                console.warn('Error cargando notas:', e);
+            }
+            renderTripChecklist();
+        }
+
+        function handleFreeNotesChange(val) {
+            try {
+                localStorage.setItem(NOTES_STORAGE_KEY, val);
+                const ind = document.getElementById('notesSavedIndicator');
+                if (ind) {
+                    ind.textContent = 'Guardando...';
+                    setTimeout(() => { ind.textContent = 'Guardado ✓'; }, 600);
+                }
+            } catch (e) {}
+        }
+
+        function insertPackingTemplateInNotes() {
+            const textarea = document.getElementById('freeNotesTextarea');
+            if (!textarea) return;
+            const template = `\n--- GUÍA MOCHILA 40 L ---\n• Traer desde casa: botiquín altura, protector FPS 50+, toalla microfibra, block dibujo compacto + lápices, libro y auriculares.\n• Comprar en Salta Capital: repelente, jabón líquido para ropa y snacks.\n• Ropa en capas: campera impermeable + micropolar para Humahuaca e Iruya.\n`;
+            textarea.value = (textarea.value + template).trim();
+            handleFreeNotesChange(textarea.value);
+        }
+
+        function renderTripChecklist() {
+            const container = document.getElementById('tripChecklistContainer');
+            const badge = document.getElementById('checklistProgressBadge');
+            if (!container) return;
+
+            const doneCount = tripChecklist.filter(i => i.done).length;
+            if (badge) badge.textContent = `${doneCount}/${tripChecklist.length}`;
+
+            container.innerHTML = tripChecklist.map((item, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-purple-50/60 hover:bg-pink-50/70 px-2.5 py-1.5 rounded-2xl border border-purple-100 transition">
+                    <label class="flex items-center gap-2 text-xs cursor-pointer flex-1 min-w-0">
+                        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleChecklistItem(${idx})" class="accent-pink-500 w-3.5 h-3.5 rounded shrink-0">
+                        <span class="${item.done ? 'line-through text-purple-900/45' : 'text-arena-800'} truncate">${escapeHTML(item.text)}</span>
+                    </label>
+                    <button type="button" onclick="removeChecklistItem(${idx})" class="text-rose-400 hover:text-rose-600 text-xs font-bold px-1">×</button>
+                </div>
+            `).join('');
+        }
+
+        function addChecklistItem() {
+            const input = document.getElementById('newChecklistItemInput');
+            if (!input || !input.value.trim()) return;
+            tripChecklist.push({ text: input.value.trim(), done: false });
+            input.value = '';
+            localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(tripChecklist));
+            renderTripChecklist();
+        }
+
+        function toggleChecklistItem(idx) {
+            if (tripChecklist[idx]) {
+                tripChecklist[idx].done = !tripChecklist[idx].done;
+                localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(tripChecklist));
+                renderTripChecklist();
+            }
+        }
+
+        function removeChecklistItem(idx) {
+            tripChecklist.splice(idx, 1);
+            localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(tripChecklist));
+            renderTripChecklist();
+        }
+
+        function switchTab(tabName) {
+            const tabs = ['ruta', 'notas', 'info', 'ia', 'lugares', 'circuitos'];
+            tabs.forEach(t => {
+                const contentEl = document.getElementById(`tab-${t}`);
+                const btnEl = document.getElementById(`tab-btn-${t}`);
+                if (!contentEl || !btnEl) return;
+
+                if (t === tabName) {
+                    contentEl.classList.remove('hidden');
+                    if (t === 'ia') contentEl.classList.add('flex');
+                    btnEl.classList.add('border-pink-500', 'text-pink-600', 'bg-white');
+                    btnEl.classList.remove('border-transparent', 'text-purple-900/75');
+                } else {
+                    contentEl.classList.add('hidden');
+                    if (t === 'ia') contentEl.classList.remove('flex');
+                    btnEl.classList.remove('border-pink-500', 'text-pink-600', 'bg-white');
+                    btnEl.classList.add('border-transparent', 'text-purple-900/75');
+                }
+            });
+            lucide.createIcons();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const btnText = document.getElementById('toggleBtnText');
+            const isHidden = sidebar.classList.contains('hidden');
+            sidebar.classList.toggle('hidden', !isHidden);
+            sidebar.classList.toggle('flex', isHidden);
+            if (btnText) btnText.textContent = isHidden ? 'Ocultar Panel' : 'Mostrar Panel';
+            setTimeout(() => { if (map) map.invalidateSize(); }, 310);
+        }
+
+        function toggleDrawMode() {
+            isDrawingMode = !isDrawingMode;
+            const btn = document.getElementById('drawModeBtn');
+            const label = document.getElementById('drawModeLabel');
+            const toast = document.getElementById('drawingToast');
+            if (isDrawingMode) {
+                btn.className = 'flex-1 py-1.5 px-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs bg-gradient-to-r from-pink-500 to-purple-500 text-white hover:from-pink-600 hover:to-purple-600 ring-2 ring-pink-400/25';
+                label.textContent = 'Modo Dibujar: ACTIVO';
+                toast.classList.remove('opacity-0');
+            } else {
+                btn.className = 'flex-1 py-1.5 px-2.5 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs bg-purple-100 text-purple-900 hover:bg-purple-200';
+                label.textContent = 'Modo Navegar (Pausa)';
+                toast.classList.add('opacity-0');
+            }
+        }
+
+        function copyRouteSummaryDirect() {
+            const lines = [
+                'ITINERARIO NOA 2027 (SALTA Y JUJUY) - VIAJE SIN AUTO',
+                'Fechas: 10 de enero al 3 de febrero de 2027 (24 noches)',
+                '------------------------------------------------------------'
+            ];
+            currentRoute.forEach((s, i) => {
+                lines.push(`${i + 1}. ${s.name} [${s.province || 'NOA'}] - ${s.altitude} m.s.n.m.`);
+                lines.push(`   Fecha: ${s.date || 'A definir'} (${s.stayDuration || 'Estadía a definir'}) | Transporte: ${s.transport}`);
+                if (s.notes) lines.push(`   Notas: ${s.notes}`);
+            });
+            const temp = document.createElement('textarea');
+            temp.value = lines.join('\n');
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            const lbl = document.getElementById('copySummaryLabel');
+            if (lbl) {
+                lbl.textContent = '¡Copiado!';
+                setTimeout(() => { lbl.textContent = 'Copiar texto'; }, 1800);
+            }
+        }
+
+        function downloadJSONFile() {
+            const backup = {
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                route: currentRoute,
+                notes: document.getElementById('freeNotesTextarea')?.value || '',
+                checklist: tripChecklist,
+                chatHistory: aiConversationHistory,
+                planningLog: planningLogItems
+            };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'respaldo-viaje-noa-2027.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function triggerImportBackup() {
+            document.getElementById('importBackupInput')?.click();
+        }
+
+        function handleImportBackupFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed)) {
+                        currentRoute = parsed;
+                    } else if (parsed && Array.isArray(parsed.route)) {
+                        currentRoute = parsed.route;
+                        if (typeof parsed.notes === 'string') {
+                            localStorage.setItem(NOTES_STORAGE_KEY, parsed.notes);
+                            const ta = document.getElementById('freeNotesTextarea');
+                            if (ta) ta.value = parsed.notes;
+                        }
+                        if (Array.isArray(parsed.checklist)) {
+                            tripChecklist = parsed.checklist;
+                            localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(tripChecklist));
+                            renderTripChecklist();
+                        }
+                    }
+                    saveToLocalStorage();
+                    updateRouteUI();
+                } catch (err) {
+                    console.warn('Archivo JSON inválido', err);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function downloadStandaloneHTML() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('noa_2027_route_v2', JSON.stringify(currentRoute));
+            } catch (e) {}
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const saved = localStorage.getItem('noa_2027_route_v2');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) currentRoute = parsed;
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 9. ASISTENTE IA (GEMINI) Y REGISTRO
+        // ==========================================
+        const GEMINI_KEY_STORAGE = 'noa_2027_gemini_api_key';
+        const AI_CHAT_STORAGE = 'noa_2027_ai_chat_v1';
+        const PLANNING_LOG_STORAGE = 'noa_2027_ai_planning_log_v1';
+
+        let aiConversationHistory = [];
+        let aiSuggestedRoutesStore = [];
+        let planningLogItems = [];
+        let isAIGenerating = false;
+        let currentAbortController = null;
+
+        function getStoredGeminiApiKey() {
+            return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+        }
+
+        function initApiKeyUI() {
+            const key = getStoredGeminiApiKey();
+            const badge = document.getElementById('apiKeyStatusBadge');
+            const input = document.getElementById('geminiApiKeyInput');
+            if (input && key) input.value = key;
+            if (badge) {
+                badge.textContent = key ? 'Clave activa ✓ • Guardado local' : 'Configurá tu clave gratuita ↗';
+                badge.className = key
+                    ? 'text-[10px] font-semibold text-emerald-600 truncate'
+                    : 'text-[10px] font-semibold text-pink-600 truncate';
+            }
+        }
+
+        function toggleApiKeyPanel() {
+            document.getElementById('apiKeyConfigPanel')?.classList.toggle('hidden');
+        }
+
+        function toggleShowApiKey() {
+            const input = document.getElementById('geminiApiKeyInput');
+            if (input) input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        function saveGeminiApiKey() {
+            const input = document.getElementById('geminiApiKeyInput');
+            if (!input) return;
+            localStorage.setItem(GEMINI_KEY_STORAGE, input.value.trim());
+            initApiKeyUI();
+            document.getElementById('apiKeyConfigPanel')?.classList.add('hidden');
+        }
+
+        function togglePlanningLogDrawer() {
+            document.getElementById('planningLogDrawer')?.classList.toggle('hidden');
+            renderPlanningLog();
+        }
+
+        function addPlanningLogNote(customText = null) {
+            const input = document.getElementById('planningLogInput');
+            const text = customText !== null ? customText : (input?.value || '').trim();
+            if (!text) return;
+            planningLogItems.push({ text, time: new Date().toLocaleDateString('es-AR') });
+            if (customText === null && input) input.value = '';
+            localStorage.setItem(PLANNING_LOG_STORAGE, JSON.stringify(planningLogItems));
+            renderPlanningLog();
+        }
+
+        function removePlanningLogItem(idx) {
+            planningLogItems.splice(idx, 1);
+            localStorage.setItem(PLANNING_LOG_STORAGE, JSON.stringify(planningLogItems));
+            renderPlanningLog();
+        }
+
+        function renderPlanningLog() {
+            const countEl = document.getElementById('planningLogCount');
+            const listEl = document.getElementById('planningLogItems');
+            if (countEl) countEl.textContent = planningLogItems.length;
+            if (!listEl) return;
+
+            if (planningLogItems.length === 0) {
+                listEl.innerHTML = `<p class="text-[11px] text-purple-900/55 italic">Aún no fijaste acuerdos en el registro.</p>`;
+                return;
+            }
+            listEl.innerHTML = planningLogItems.map((item, idx) => `
+                <div class="flex items-start justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-purple-200 text-[11px]">
+                    <span class="text-arena-800">${escapeHTML(item.text)}</span>
+                    <button type="button" onclick="removePlanningLogItem(${idx})" class="text-rose-500 font-bold">×</button>
+                </div>
+            `).join('');
+        }
+
+        function loadAIChatFromStorage() {
+            try {
+                const savedLog = localStorage.getItem(PLANNING_LOG_STORAGE);
+                if (savedLog) planningLogItems = JSON.parse(savedLog) || [];
+            } catch (e) {}
+            renderPlanningLog();
+
+            const container = document.getElementById('aiChatMessages');
+            if (!container) return;
+            container.innerHTML = `
+                <div class="flex items-start gap-2">
+                    <div class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">IA</div>
+                    <div class="bg-white border border-purple-200 rounded-3xl rounded-tl-xs p-3 text-xs text-arena-800 leading-relaxed space-y-1 shadow-2xs">
+                        <p>¡Hola! Ya tengo cargado tu itinerario del <strong>10 de enero al 3 de febrero de 2027</strong> (Salta Capital, Coronel Moldes, Cafayate, Humahuaca, Iruya y Purmamarca) viajando <strong>sin auto y con mochila de 40 L</strong>.</p>
+                        <p class="text-[11px] text-purple-900/75">Preguntame sobre colectivos, hospedajes, paseos tranquilos, altura o ríos seguros.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleAIInputKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleAIChatSubmit(e);
+            }
+        }
+
+        function sendQuickPrompt(promptText) {
+            const input = document.getElementById('aiUserInput');
+            if (input) input.value = promptText;
+            handleAIChatSubmit(new Event('submit'));
+        }
+
+        function clearAIChat() {
+            aiConversationHistory = [];
+            aiSuggestedRoutesStore = [];
+            localStorage.removeItem(AI_CHAT_STORAGE);
+            loadAIChatFromStorage();
+        }
+
+        function cancelAIRequest() {
+            if (currentAbortController) {
+                currentAbortController.abort();
+                currentAbortController = null;
+            }
+        }
+
+        async function discoverAvailableGeminiModels(apiKey) {
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                if (!res.ok) return ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+                const data = await res.json();
+                const flashModels = (data.models || [])
+                    .filter(m => m.supportedGenerationMethods?.includes('generateContent') && m.name.includes('flash'))
+                    .map(m => m.name.replace('models/', ''));
+                return flashModels.length > 0 ? flashModels : ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+            } catch (e) {
+                return ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+            }
+        }
+
+        async function handleAIChatSubmit(e) {
+            e.preventDefault();
+            if (isAIGenerating) return;
+
+            const apiKey = getStoredGeminiApiKey();
+            if (!apiKey) {
+                document.getElementById('apiKeyConfigPanel')?.classList.remove('hidden');
+                appendAIErrorBubble('Pegá tu clave gratuita de Google Gemini arriba y tocá "Guardar clave" para activar el chat.');
+                return;
+            }
+
+            const inputEl = document.getElementById('aiUserInput');
+            const userText = inputEl.value.trim();
+            if (!userText) return;
+
+            inputEl.value = '';
+            appendUserBubble(userText);
+
+            const routeSummary = currentRoute.map((s, i) =>
+                `${i + 1}. ${s.name} (${s.date || ''}, ${s.stayDuration || ''}, ${s.altitude}m)`
+            ).join(' | ');
+
+            aiConversationHistory.push({
+                role: 'user',
+                parts: [{ text: `Ruta actual: ${routeSummary || 'vacía'}.\nConsulta: ${userText}` }]
+            });
+
+            isAIGenerating = true;
+            document.getElementById('aiSendBtn').disabled = true;
+            document.getElementById('aiCancelBtn').classList.remove('hidden');
+            document.getElementById('aiCancelBtn').classList.add('flex');
+            const typingId = appendTypingIndicator();
+
+            try {
+                const models = await discoverAvailableGeminiModels(apiKey);
+                let replyText = null;
+
+                for (const modelName of models.slice(0, 3)) {
+                    currentAbortController = new AbortController();
+                    const timer = setTimeout(() => currentAbortController?.abort(), 20000);
+                    try {
+                        const res = await fetch(
+                            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                            {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                signal: currentAbortController.signal,
+                                body: JSON.stringify({
+                                    contents: aiConversationHistory,
+                                    systemInstruction: {
+                                        parts: [{
+                                            text: 'Sos un asistente de viajes cálido y práctico para un viaje del 10 de enero al 3 de febrero de 2027 por Salta y Jujuy sin auto (colectivos de línea, mochila de 40 L, verano/lluvias estivales, ríos seguros y cuidado de la altura). Respondé en español rioplatense claro y conciso.'
+                                        }]
+                                    }
+                                })
+                            }
+                        );
+                        clearTimeout(timer);
+                        if (!res.ok) continue;
+                        const data = await res.json();
+                        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (text) {
+                            replyText = text;
+                            break;
+                        }
+                    } catch (err) {
+                        clearTimeout(timer);
+                        if (err.name === 'AbortError') throw err;
+                    }
+                }
+
+                removeTypingIndicator(typingId);
+                if (!replyText) throw new Error('Sin respuesta de Gemini');
+
+                aiConversationHistory.push({ role: 'model', parts: [{ text: replyText }] });
+                appendAIBubbleDOM(replyText);
+            } catch (err) {
+                removeTypingIndicator(typingId);
+                aiConversationHistory.pop();
+                appendAIErrorBubble(err.name === 'AbortError'
+                    ? 'Consulta cancelada o superó el tiempo de espera.'
+                    : 'No se pudo obtener respuesta de Gemini. Verificá tu API Key arriba e intentá nuevamente.');
+            } finally {
+                isAIGenerating = false;
+                currentAbortController = null;
+                document.getElementById('aiSendBtn').disabled = false;
+                document.getElementById('aiCancelBtn').classList.add('hidden');
+                document.getElementById('aiCancelBtn').classList.remove('flex');
+                lucide.createIcons();
+            }
+        }
+
+        function escapeHTML(str) {
+            return (str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatAIReplyText(text) {
+            return escapeHTML(text)
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function appendUserBubble(text) {
+            const container = document.getElementById('aiChatMessages');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex justify-end';
+            wrapper.innerHTML = `<div class="bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-3xl rounded-tr-xs px-3.5 py-2 text-xs max-w-[85%] leading-relaxed shadow-2xs">${escapeHTML(text)}</div>`;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const container = document.getElementById('aiChatMessages');
+            const id = 'typing-' + Date.now();
+            const wrapper = document.createElement('div');
+            wrapper.id = id;
+            wrapper.className = 'flex items-start gap-2';
+            wrapper.innerHTML = `
+                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">IA</div>
+                <div class="bg-white border border-purple-200 rounded-3xl rounded-tl-xs px-3.5 py-2.5 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-pink-500 typing-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-fuchsia-500 typing-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-purple-500 typing-dot"></span>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            document.getElementById(id)?.remove();
+        }
+
+        function appendAIErrorBubble(msg) {
+            const container = document.getElementById('aiChatMessages');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex items-start gap-2';
+            wrapper.innerHTML = `
+                <div class="w-6 h-6 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">!</div>
+                <div class="bg-rose-50 border border-rose-200 rounded-3xl rounded-tl-xs p-2.5 text-xs text-rose-800 leading-relaxed">${escapeHTML(msg)}</div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendAIBubbleDOM(replyText) {
+            const container = document.getElementById('aiChatMessages');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex items-start gap-2';
+            const snippet = replyText.slice(0, 140).replace(/\n/g, ' ');
+            wrapper.innerHTML = `
+                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">IA</div>
+                <div class="bg-white border border-purple-200 rounded-3xl rounded-tl-xs p-3 text-xs text-arena-800 leading-relaxed flex-1 min-w-0 space-y-2 shadow-2xs">
+                    <div>${formatAIReplyText(replyText)}</div>
+                    <div class="pt-1 border-t border-purple-100 flex justify-end">
+                        <button type="button" onclick="addPlanningLogNote('${escapeHTML(snippet).replace(/'/g, "\\'")}...')" class="text-[10px] font-bold text-pink-600 hover:bg-pink-50 px-2 py-0.5 rounded-full transition">
+                            📌 Guardar en registro
+                        </button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
